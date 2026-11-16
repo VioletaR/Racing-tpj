@@ -1,3 +1,14 @@
 **/.DS_Store
 .venv/
 __pycache__/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.uvcache/
+controls.json
+
+pdf/
+docs/
+tests/

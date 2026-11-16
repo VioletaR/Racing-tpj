@@ -1,5 +1,0 @@
-WORLD_Y =  640
-WORLD_X =  800
-
-TILE_SIZE = 16
-

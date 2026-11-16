@@ -1,0 +1,56 @@
+"""Tuning values.
+
+Every number that changes how the game *feels* lives here, with its unit, so the
+physics, rules and effects layers stay free of magic constants.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class CarTuning:
+    """Arcade handling model. Distances in px, times in s, angles in rad."""
+
+    acceleration: float = 980.0  # px/s^2
+    reverse_acceleration: float = 520.0  # px/s^2
+    brake_deceleration: float = 1500.0  # px/s^2
+    max_speed: float = 320.0  # px/s
+    max_reverse_speed: float = 210.0  # px/s
+    steering_rate: float = 3.6  # rad/s at full steering authority
+    steering_speed_ref: float = 170.0  # px/s needed for full steering authority
+    lateral_grip: float = 7.5  # 1/s, lateral velocity damping
+    forward_drag: float = 0.45  # 1/s, rolling resistance
+    radius: float = 15.0  # px, collision footprint
+    sprite_scale: int = 2
+
+
+@dataclass(frozen=True, slots=True)
+class RaceRules:
+    laps_to_win: int = 3
+    lives: int = 3
+    countdown: float = 3.0  # s
+    respawn_delay: float = 1.0  # s lost after crashing
+    offscreen_grace: float = 2.5  # s off-screen before a life is lost
+    checkpoint_radius: float = 95.0  # px
+    finish_freeze: float = 2.5  # s before the results screen
+
+
+@dataclass(frozen=True, slots=True)
+class CameraTuning:
+    follow_speed: float = 9.0  # 1/s, exponential smoothing of the centre
+    switch_margin: float = 40.0  # px of lead along the line needed to change car
+
+
+@dataclass(frozen=True, slots=True)
+class EffectsTuning:
+    """Thresholds for drift marks and smoke."""
+
+    min_speed: float = 170.0  # px/s before any effect appears
+    drift_lateral: float = 90.0  # px/s of sideways slip -> skid marks
+    smoke_lateral: float = 130.0  # px/s of sideways slip -> tyre smoke
+    mark_interval: float = 0.025  # s between mark pairs while drifting
+    smoke_interval: float = 0.06  # s between puffs
+    mark_lifetime: float = 2.6  # s
+    smoke_lifetime: float = 0.7  # s
+    wheel_offset_back: float = 11.0  # px behind the centre
+    wheel_offset_side: float = 8.0  # px either side of the centre

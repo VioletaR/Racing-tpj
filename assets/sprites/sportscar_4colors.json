@@ -1,0 +1,217 @@
+{
+  "name": "sportscar_4colors",
+  "source": "assets/NES - Micro Machines - Vehicles - Sportscars.png",
+  "notes": "NES Micro Machines sportscar, palette-swapped with the four vehicle palettes shown in the source rip. Black outlines are shared by all palettes; the magenta source background is transparent.",
+  "image": "sportscar_4colors.png",
+  "sheet": {
+    "width": 288,
+    "height": 128,
+    "columns": 9,
+    "rows": 4
+  },
+  "cell": {
+    "width": 32,
+    "height": 32
+  },
+  "anchor": [
+    16,
+    16
+  ],
+  "background": "transparent",
+  "frame_order": "source order, left to right (one rotation quadrant; frame 0 to frame 8 spans 90 degrees)",
+  "frames": [
+    {
+      "column": 0,
+      "width": 16,
+      "height": 23,
+      "source_box": [
+        5,
+        3,
+        20,
+        25
+      ],
+      "offset_in_cell": [
+        8,
+        4
+      ]
+    },
+    {
+      "column": 1,
+      "width": 18,
+      "height": 23,
+      "source_box": [
+        23,
+        3,
+        40,
+        25
+      ],
+      "offset_in_cell": [
+        7,
+        4
+      ]
+    },
+    {
+      "column": 2,
+      "width": 20,
+      "height": 24,
+      "source_box": [
+        43,
+        2,
+        62,
+        25
+      ],
+      "offset_in_cell": [
+        6,
+        4
+      ]
+    },
+    {
+      "column": 3,
+      "width": 22,
+      "height": 24,
+      "source_box": [
+        64,
+        2,
+        85,
+        25
+      ],
+      "offset_in_cell": [
+        5,
+        4
+      ]
+    },
+    {
+      "column": 4,
+      "width": 24,
+      "height": 24,
+      "source_box": [
+        87,
+        2,
+        110,
+        25
+      ],
+      "offset_in_cell": [
+        4,
+        4
+      ]
+    },
+    {
+      "column": 5,
+      "width": 24,
+      "height": 22,
+      "source_box": [
+        112,
+        3,
+        135,
+        24
+      ],
+      "offset_in_cell": [
+        4,
+        5
+      ]
+    },
+    {
+      "column": 6,
+      "width": 24,
+      "height": 20,
+      "source_box": [
+        137,
+        4,
+        160,
+        23
+      ],
+      "offset_in_cell": [
+        4,
+        6
+      ]
+    },
+    {
+      "column": 7,
+      "width": 24,
+      "height": 18,
+      "source_box": [
+        163,
+        5,
+        186,
+        22
+      ],
+      "offset_in_cell": [
+        4,
+        7
+      ]
+    },
+    {
+      "column": 8,
+      "width": 23,
+      "height": 16,
+      "source_box": [
+        189,
+        6,
+        211,
+        21
+      ],
+      "offset_in_cell": [
+        4,
+        8
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "row": 0,
+      "name": "white",
+      "light": [
+        252,
+        252,
+        252
+      ],
+      "dark": [
+        116,
+        116,
+        116
+      ]
+    },
+    {
+      "row": 1,
+      "name": "blue",
+      "light": [
+        60,
+        188,
+        252
+      ],
+      "dark": [
+        0,
+        112,
+        236
+      ]
+    },
+    {
+      "row": 2,
+      "name": "green",
+      "light": [
+        76,
+        220,
+        72
+      ],
+      "dark": [
+        0,
+        168,
+        0
+      ]
+    },
+    {
+      "row": 3,
+      "name": "orange",
+      "light": [
+        252,
+        152,
+        56
+      ],
+      "dark": [
+        216,
+        40,
+        0
+      ]
+    }
+  ]
+}

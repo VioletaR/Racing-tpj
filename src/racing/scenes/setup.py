@@ -1,0 +1,176 @@
+"""Race setup: track, series length, players and their keys."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pygame
+
+from racing.config import settings
+from racing.scenes.base import draw_centered
+
+if TYPE_CHECKING:
+    from racing.app import Game
+
+TEXT = (238, 238, 238)
+MUTED = (150, 150, 160)
+ACCENT = (252, 152, 56)
+OFF = (96, 96, 108)
+
+TRACK_ROW = 0
+SERIES_ROW = 1
+FIRST_PLAYER_ROW = 2
+
+SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
+
+
+class SetupScene:
+    def __init__(self, game: Game) -> None:
+        self._game = game
+        self._selection = FIRST_PLAYER_ROW
+        self._title = pygame.font.Font(None, 96)
+        self._heading = pygame.font.Font(None, 30)
+        self._label = pygame.font.Font(None, 36)
+        self._value = pygame.font.Font(None, 32)
+        self._small = pygame.font.Font(None, 24)
+
+    @property
+    def _row_count(self) -> int:
+        return FIRST_PLAYER_ROW + self._game.lineup.max_players
+
+    def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type != pygame.KEYDOWN:
+            return
+        if event.key in (pygame.K_ESCAPE, pygame.K_q):
+            from racing.scenes.title import TitleScene
+
+            self._game.change_scene(TitleScene(self._game))
+        elif event.key in (pygame.K_UP, pygame.K_w):
+            self._selection = (self._selection - 1) % self._row_count
+        elif event.key in (pygame.K_DOWN, pygame.K_s):
+            self._selection = (self._selection + 1) % self._row_count
+        elif event.key in (pygame.K_LEFT, pygame.K_a):
+            self._adjust(-1)
+        elif event.key in (pygame.K_RIGHT, pygame.K_d):
+            self._adjust(1)
+        elif event.key == pygame.K_SPACE:
+            self._toggle_player()
+        elif event.key == pygame.K_m:
+            from racing.scenes.editor import EditorScene
+
+            self._game.change_scene(EditorScene(self._game))
+        elif event.key == pygame.K_c:
+            self._open_controls()
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self._start_race()
+
+    def update(self, dt: float) -> None:
+        return
+
+    def draw(self, surface: pygame.Surface) -> None:
+        surface.fill(settings.BACKGROUND)
+        draw_centered(surface, "RACE SETUP", self._title, 72, TEXT)
+
+        series_mode = self._game.series_best_of > 1
+        self._draw_choice_row(
+            surface,
+            TRACK_ROW,
+            "TRACK",
+            "RANDOM EACH ROUND" if series_mode else self._game.track.name,
+            170,
+            note=None if series_mode else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
+        )
+        self._draw_choice_row(
+            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 228
+        )
+        for index in range(self._game.lineup.max_players):
+            self._draw_player_row(surface, index, 290 + index * 58)
+
+        draw_centered(
+            surface,
+            "UP/DOWN select    LEFT/RIGHT change    SPACE add/remove    C keys",
+            self._small,
+            surface.get_height() - 78,
+            MUTED,
+        )
+        draw_centered(
+            surface,
+            "M new map    ENTER start    ESC back",
+            self._small,
+            surface.get_height() - 52,
+            MUTED,
+        )
+
+    def _draw_choice_row(
+        self,
+        surface: pygame.Surface,
+        row: int,
+        title: str,
+        value: str,
+        y: int,
+        note: str | None = None,
+    ) -> None:
+        selected = self._selection == row
+        self._draw_highlight(surface, y, selected)
+        label = self._label.render(title, True, ACCENT if selected else MUTED)
+        surface.blit(label, (300, y))
+        rendered = self._value.render(value, True, TEXT)
+        surface.blit(rendered, (520, y + 2))
+        if note is not None:
+            counter = self._small.render(note, True, MUTED)
+            surface.blit(counter, (surface.get_width() - 320, y + 8))
+
+    def _draw_player_row(self, surface: pygame.Surface, index: int, y: int) -> None:
+        lineup = self._game.lineup
+        slot = lineup.slots[index]
+        selected = self._selection == FIRST_PLAYER_ROW + index
+        self._draw_highlight(surface, y, selected)
+        color = TEXT if slot.enabled else OFF
+        label = self._label.render(f"P{index + 1}", True, ACCENT if slot.enabled else OFF)
+        surface.blit(label, (300, y))
+        scheme_text = slot.scheme.describe() if slot.enabled else ""
+        scheme = self._value.render(scheme_text, True, color)
+        surface.blit(scheme, (520, y + 2))
+        state = "ON" if slot.enabled else "OFF"
+        badge = self._value.render(state, True, (110, 230, 130) if slot.enabled else OFF)
+        surface.blit(badge, (surface.get_width() - 300, y + 2))
+        if not slot.enabled:
+            hint = self._small.render("space to add", True, MUTED)
+            surface.blit(hint, (surface.get_width() - 230, y + 10))
+
+    def _draw_highlight(self, surface: pygame.Surface, y: int, selected: bool) -> None:
+        if not selected:
+            return
+        rect = pygame.Rect(260, y - 10, surface.get_width() - 520, 46)
+        pygame.draw.rect(surface, (30, 30, 44), rect, border_radius=8)
+        pygame.draw.rect(surface, ACCENT, rect, width=2, border_radius=8)
+
+    def _adjust(self, step: int) -> None:
+        if self._selection == SERIES_ROW:
+            self._game.cycle_series()
+        elif self._selection == TRACK_ROW and self._game.series_best_of == 1:
+            self._game.select_track(self._game.track_index + step)
+
+    def _open_controls(self) -> None:
+        if self._selection < FIRST_PLAYER_ROW:
+            return
+        from racing.scenes.controls import ControlsScene
+
+        self._game.change_scene(ControlsScene(self._game, self._selection - FIRST_PLAYER_ROW))
+
+    def _toggle_player(self) -> None:
+        if self._selection < FIRST_PLAYER_ROW:
+            return
+        self._game.lineup.toggle(self._selection - FIRST_PLAYER_ROW)
+        self._game.save_lineup()
+
+    def _start_race(self) -> None:
+        if self._game.lineup.enabled_count() == 0:
+            return
+        if self._game.series_best_of > 1:
+            self._game.start_series(self._game.series_best_of)
+        else:
+            self._game.series = None
+        from racing.scenes.race import RaceScene
+
+        self._game.change_scene(RaceScene(self._game))

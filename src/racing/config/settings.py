@@ -1,0 +1,47 @@
+"""Window, timing and asset-location constants."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+CAPTION = "Memory Lane — Micro Machines"
+
+WINDOW_WIDTH = 1280
+WINDOW_HEIGHT = 720
+FPS = 60
+STEP = 1.0 / 60.0
+MAX_FRAME_DT = 0.25
+
+BACKGROUND = (16, 16, 22)
+
+ASSETS_ENV = "RACING_ASSETS"
+DEFAULT_ASSETS = Path(__file__).resolve().parents[3] / "assets"
+
+
+def assets_root() -> Path:
+    """Directory holding tracks, sprites and data files."""
+    override = os.environ.get(ASSETS_ENV)
+    return Path(override) if override else DEFAULT_ASSETS
+
+
+def tracks_dir() -> Path:
+    return assets_root() / "tracks"
+
+
+def saved_tracks_dir() -> Path:
+    """Maps made in the editor: user data, kept apart from the shipped tracks."""
+    return assets_root().parent / "saved_tracks"
+
+
+def controls_path() -> Path:
+    """Where per-player key bindings are remembered between sessions."""
+    return assets_root().parent / "controls.json"
+
+
+def track_path(name: str) -> Path:
+    return tracks_dir() / f"{name}.json"
+
+
+def car_atlas_path() -> Path:
+    return assets_root() / "sprites" / "sportscar_4colors.json"

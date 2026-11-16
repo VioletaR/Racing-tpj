@@ -1,6 +1,116 @@
 # Memory lane
 
+A top-down arcade racer in the spirit of *Micro Machines*: tiny cars on a table-top circuit, no
+walls, fall off the tarmac and lose a life.
+
 - Rui Padinha, 102936
 - Violeta Ramos, 113170
 
-https://www.spriters-resource.com/nes/micromachines/
+Built with Python, [pygame](https://www.pygame.org/) and [uv](https://docs.astral.sh/uv/).
+
+![Race](docs/screenshot.png)
+
+## Features
+
+- **Three generated tracks** with a chequered start/finish line and obstacles to dodge, chosen in the
+  setup screen.
+- **1–4 players on one keyboard**, each with their own control scheme.
+- **Lives**: three each. Drive off the table, or fall far enough behind, and you lose one; at zero
+  you are out.
+- **Standings** in the top-left corner: position, lap and lives for every player.
+- **Drift effects**: skid marks and tyre smoke whenever the car slides.
+- **Crash recovery**: you rejoin at the checkpoint you last passed when the pack is close. If you
+  crashed while already well behind, you are put back on the road just behind the leader instead, so
+  you are never left driving blind off-camera.
+- **In-game map editor**: draw a circuit with waypoints, drop obstacles in, name it and race it.
+
+![Setup](docs/setup.png)
+
+## Quickstart
+
+```bash
+uv sync          # create the environment from uv.lock
+uv run racing    # start the game
+uv run pytest    # run the test suite (headless, no window needed)
+```
+
+Requires [uv](https://docs.astral.sh/uv/). The interpreter is pinned in `.python-version` (3.13 —
+see [GUIDELINES.md](GUIDELINES.md) §1 about the pygame 2.6.1 wheel for 3.14).
+
+## Controls
+
+Setup screen: `UP`/`DOWN` select a row · `LEFT`/`RIGHT` choose the track · `SPACE` add/remove a
+player · `C` edit that player's keys · `M` new map · `ENTER` start · `ESC` back.
+
+Every player has four keys — accelerate, brake/reverse, steer left, steer right — and they can be
+anything on the keyboard. Press `C` on a player row, pick an action with `UP`/`DOWN`, press `ENTER`
+and then the key you want. `R` restores that player's defaults.
+
+| Player | Default accelerate | brake | left | right |
+| ------ | ------------------ | ----- | ---- | ----- |
+| P1     | `W` | `S` | `A` | `D` |
+| P2     | `↑` | `↓` | `←` | `→` |
+| P3     | `I` | `K` | `J` | `L` |
+| P4     | `8` | `5` | `4` | `6` |
+
+A key can only belong to one active player, keys used by the menus (`ESC`, `ENTER`, `SPACE`, `P`,
+`R`) are reserved, and conflicts are refused with a message naming the owner. Bindings are saved to
+`controls.json` and reloaded next launch, so you only set them up once.
+
+In race: `P` pause · `R` restart · `F1` debug overlay · `ESC` back to setup.
+
+## Series
+
+Pick `BEST OF 3` or `BEST OF 5` in the setup screen and a single race becomes a series: every round
+is raced on a random map (never the same as the previous one), wins are tallied, and the first player
+to the majority — 2 of 3, or 3 of 5 — takes the series. The round screen shows the score; `ENTER`
+starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
+
+![Series result](docs/series.png)
+
+## Quality gates
+
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run pytest -q
+uv run pytest --cov=racing --cov-report=term
+```
+
+## Layout
+
+```
+src/racing/
+  app.py          window, fixed-step loop, scene switching, shared assets
+  scenes/         title / setup / controls / editor / race / results screens
+  config/         settings (window, paths) and tuning (car feel, rules, camera, effects)
+  core/           Vec2, FSM, event bus, Intent
+  entities/       Car (body + lives + behaviour FSM), Brain protocol
+  physics/        arcade integration, collision detection and resolution
+  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder, camera
+  gameplay/       race rules (laps, lives, elimination, finish) and best-of-N series
+  controls/       key bindings and player schemes, lineup, keyboard driver
+  render/         renderer, baked track surface, sprite atlas, HUD, effects
+assets/
+  sprites/        NES car atlas (4 palettes, 9 rotations per quadrant)
+  tracks/         bundled tracks (ring, oval, dumbbell) — shipped data
+saved_tracks/     maps created in the editor (your data, never overwritten by tooling)
+controls.json     your key bindings, written by the controls screen
+```
+
+The dependency direction is one-way (`core` → `world`/`physics` → `entities` → `gameplay` →
+`controls`/`render` → `scenes` → `app`); nothing below `scenes` imports pygame. See
+[GUIDELINES.md](GUIDELINES.md) for the rules this code is held to.
+
+## Regenerating the tracks
+
+```bash
+uv run python scripts/gen_track.py   # rewrites assets/tracks/*.json
+```
+
+Track shapes are Catmull-Rom control points in the script; obstacles are single tiles stamped beside
+the racing line.
+
+## Assets
+
+Car sprites are ripped from the NES version of the game and are used for coursework only:
+<https://www.spriters-resource.com/nes/micromachines/>
