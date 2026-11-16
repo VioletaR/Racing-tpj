@@ -14,7 +14,7 @@ class CarTuning:
     acceleration: float = 980.0  # px/s^2
     reverse_acceleration: float = 520.0  # px/s^2
     brake_deceleration: float = 1500.0  # px/s^2
-    max_speed: float = 320.0  # px/s
+    max_speed: float = 420.0  # px/s
     max_reverse_speed: float = 210.0  # px/s
     steering_rate: float = 3.6  # rad/s at full steering authority
     steering_speed_ref: float = 170.0  # px/s needed for full steering authority

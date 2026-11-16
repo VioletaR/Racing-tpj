@@ -15,6 +15,7 @@ from racing.config import settings
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import EventBus
 from racing.gameplay.race import Race, RaceEntry
+from racing.net.address import local_address
 from racing.net.protocol import MAX_CLIENTS
 from racing.net.session import ClientSession, HostSession
 from racing.scenes.base import draw_centered
@@ -39,12 +40,14 @@ class LobbyScene:
         self._small = pygame.font.Font(None, 24)
         self._error = ""
         self._address = ""  # empty means the loopback default
+        self._host_address = local_address()
         self._session: HostSession | ClientSession | None = None
         if mode == "host":
+            chosen = port if port is not None else settings.NETWORK_PORT
             try:
-                self._session = HostSession(port if port is not None else settings.NETWORK_PORT)
-            except OSError as exc:
-                self._error = f"could not open the port: {exc}"
+                self._session = HostSession(chosen)
+            except OSError:
+                self._error = f"port {chosen} is busy — is another game hosting?"
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -102,29 +105,31 @@ class LobbyScene:
     def _draw_host(self, surface: pygame.Surface) -> None:
         if self._session is None:
             return
-        draw_centered(surface, f"PORT {self._session.port}", self._body, 150, ACCENT)
+        address = self._host_address or "your machine's IP"
+        draw_centered(surface, f"SHARE THIS ADDRESS   {address}", self._body, 150, ACCENT)
+        draw_centered(surface, f"UDP PORT {self._session.port}", self._small, 190, MUTED)
         joined = len(self._session.players)
         draw_centered(
             surface,
             f"PLAYERS  {joined + 1}/{MAX_CLIENTS + 1}",
             self._body,
-            200,
+            240,
             MUTED,
         )
-        self._draw_player_line(surface, "P1   HOST", 250, TEXT)
+        self._draw_player_line(surface, "P1   HOST", 290, TEXT)
         for order, player in enumerate(self._session.players, start=2):
             host, port = player.address
             self._draw_player_line(
-                surface, f"P{order}   {host}:{port}", 250 + (order - 1) * 40, TEXT
+                surface, f"P{order}   {host}:{port}", 290 + (order - 1) * 40, TEXT
             )
         draw_centered(
             surface,
-            "waiting for players — clients use SETUP / NETWORK / JOIN",
+            "waiting for players — clients type that address under SETUP / NETWORK / JOIN",
             self._small,
-            470,
+            480,
             MUTED,
         )
-        draw_centered(surface, "ENTER start the race", self._row, 520, TEXT)
+        draw_centered(surface, "ENTER start the race", self._row, 525, TEXT)
 
     def _draw_client(self, surface: pygame.Surface) -> None:
         if self._session is None:

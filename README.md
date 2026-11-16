@@ -75,8 +75,13 @@ IP address in the lobby), then press `ENTER` on the host. The host simulates the
 snapshots 20 times a second; each client sends its input 30 times a second and draws the host's
 state. The host is P1 and up to three clients join as P2-P4, on whatever map the host selected.
 
-UDP port 7777 by default. The wire format, sequencing, stale-data policy and validation rules live in
+The host lobby shows the address to give the other machines (`SHARE THIS ADDRESS 192.168.1.23`) and the
+UDP port (7777 by default); clients type just that IP address. Both machines must be on the same
+network, and the host's firewall must allow incoming connections for Python — macOS asks the first
+time you host. The wire format, sequencing, stale-data policy and validation rules live in
 `src/racing/net/` and are documented in `GUIDELINES.md` §10.
+
+![Host lobby](docs/lobby.png)
 
 ![Multiplayer client](docs/net.png)
 
