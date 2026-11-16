@@ -32,6 +32,7 @@ class Game:
         self.lineup = load_lineup(settings.controls_path())
         self.series: Series | None = None
         self.series_best_of = 1
+        self.network_mode = "off"  # off | host | join
         self._rng = random.Random()
         self._surface: pygame.Surface | None = None
         self._surface_index = -1
@@ -49,6 +50,9 @@ class Game:
     @staticmethod
     def _read_tracks() -> list[Track]:
         return load_tracks(settings.tracks_dir()) + load_tracks(settings.saved_tracks_dir())
+
+    def cycle_network(self) -> None:
+        self.network_mode = {"off": "host", "host": "join", "join": "off"}[self.network_mode]
 
     def cycle_series(self) -> None:
         self.series_best_of = {1: 3, 3: 5, 5: 1}[self.series_best_of]

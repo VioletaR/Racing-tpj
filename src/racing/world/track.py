@@ -16,6 +16,7 @@ from racing.core.vec2 import Vec2
 from racing.world.tilemap import TileMap
 
 SEARCH_SPAN = 24  # segments either side of the previous position (~480px)
+STALE_HINT = 250.0  # px: a car this far from its hinted lane is a stale hint
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,9 +68,9 @@ class Track:
     def spawn(self, index: int) -> Spawn:
         return self.spawns[index % len(self.spawns)]
 
-    def is_on_road(self, position: Vec2, radius: float = 0.0, near: float | None = None) -> bool:
-        """True while the car's footprint is still on the tarmac."""
-        return self.distance_to_line(position, near) <= self.half_width - radius
+    def is_on_road(self, position: Vec2, margin: float = 0.0, near: float | None = None) -> bool:
+        """True while ``position`` is on the tarmac, allowing ``margin`` px of overhang."""
+        return self.distance_to_line(position, near) <= self.half_width + margin
 
     def distance_to_line(self, position: Vec2, near: float | None = None) -> float:
         """Shortest distance from ``position`` to the racing line."""
@@ -110,6 +111,10 @@ class Track:
         if not candidates:
             return 0.0, math.inf
         nearest = min(squared for squared, _arc in candidates)
+        if near is not None and math.sqrt(nearest) > STALE_HINT:
+            # The hint is nowhere near the car (a teleport that did not update it):
+            # scan the whole loop rather than answer with the wrong lane.
+            return self._nearest(position, None)
         if near is None:
             best = min(candidates)
         else:

@@ -92,6 +92,8 @@ src/racing/
                      series.py (best-of-N wins, random maps); focus.py (camera target)
   controls/          commands.py (commands + schemes), lineup.py (players, per-key bindings,
                      persistence), keyboard.py
+  net/               protocol.py (versioned wire contract), session.py (host authority, client
+                     proposals, snapshots) — the only place that touches sockets
   render/            renderer.py, track_surface.py (baked map), sprites.py (atlas), hud.py,
                      effects.py (skid marks + smoke)
 tests/               mirrors the packages; helpers.py builds synthetic tracks
@@ -335,23 +337,36 @@ Source: [D7]. The distinction that must be visible in the code:
 
 ---
 
-## 10. Networking — deferred, with constraints
+## 10. Networking
 
-Source: [D8]. **Not in the MVP.** Networked play is a distributed-systems problem; adding it before
-local two-player is stable guarantees a rewrite. If it is adopted later, these are the constraints:
+Source: [D8]. **Implemented as LAN host/client play.** The rules layer stays untouched, so the
+model is *server authority with snapshot replication* rather than lockstep: the host owns the
+simulation, clients propose inputs, and every process renders the same state.
 
-- **G-N1 (MUST)** Isolation: all sockets live in `net/`; game rules never import `socket`, `asyncio`
-  or serialization formats. The rules layer exchanges intents and snapshots through a port.
-- **G-N2 (MUST)** Choose the synchronization model explicitly. For a deterministic arcade racer the
-  cheapest first step is **lockstep**: fixed step, seeded RNG, identical numeric behaviour on all
-  peers, inputs exchanged per tick [D8 §Lockstep]. Snapshot/authority is the fallback if determinism
-  cannot be held.
-- **G-N3 (MUST)** Every message has a documented contract: version/type, session/entity scope,
-  tick/sequence, length/payload bounds. Validate before executing; bound the work per frame.
-- **G-N4 (MUST)** Stale-data policy is documented: newer snapshots supersede older ones; input
-  packets carry sequence numbers and limited redundancy.
-- **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, a fixed parse budget per frame, and a recorded
-  policy for drops and backlog.
+- **G-N1 (MUST)** Isolation: sockets, framing and validation live in `net/`; `gameplay/` never
+  imports `socket` or the wire format. The rules layer exchanges intents and snapshots through the
+  scene, the only layer that knows a session exists.
+- **G-N2 (MUST)** Synchronization model stated explicitly. Lockstep requires bit-identical numeric
+  behaviour on every peer; Python floats and platform maths make that a poor bet for a four-player
+  arcade racer. The host therefore simulates at 60 Hz, accepts `INPUT` commands and publishes
+  `SNAPSHOT` messages at 20 Hz [D8 §Server authority, §Tick and snapshot rate]. Clients do not
+  simulate; they ease their car positions towards the newest snapshot between updates.
+- **G-N3 (MUST)** Message contract (`net/protocol.py`): one datagram per message — a version byte, a
+  type byte, then a JSON body. The encoder refuses anything over `MAX_PACKET`; the decoder rejects
+  unknown versions, unknown types, bad lengths, non-object bodies, non-finite numbers and
+  out-of-range sequence numbers. Nothing is acted on before it validates [D8 §Message contract].
+- **G-N4 (MUST)** Stale-data policy: input commands carry a sequence number and the host ignores any
+  command that is not newer than the last accepted one; snapshots are numbered and the client keeps
+  only the newest. A client silent for `TIMEOUT` seconds is dropped, and a client that hears nothing
+  for `LOST_AFTER` seconds gives up and leaves the race [D8 §Snapshot replication].
+- **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, at most `MAX_DATAGRAMS_PER_FRAME` datagrams
+  parsed per frame, and every send wrapped so a vanished peer cannot raise into the loop
+  [D8 §Network I/O].
+- **G-N6 (MAY)** No prediction yet: the client's own car is subject to the snapshot delay
+  (≈ RTT/2 + snapshot interval). Prediction and reconciliation [D8 §Prediction and reconciliation]
+  are the next step if that delay is felt; the rules layer already settles from authoritative state,
+  so the hook exists. Servers also do not authenticate or encrypt — LAN play is trusted, and the
+  deck's security section [D8 §Networking security] marks that as the remaining gap.
 
 ---
 
@@ -409,7 +424,8 @@ camera with clamping and focus hysteresis · chequered start/finish line baked i
 crash recovery at the last passed checkpoint when the pack is close, and a progress-consistent rescue
 just behind the leader when it is not (the cursor is resynced so the lap still completes) · in-game map editor
 (waypoints, obstacles, naming, save-and-play) sharing one builder with the bundled-track script ·
-title / setup / controls / editor / race / pause / results flow · best-of-3/5 series with a random
+title / setup / controls / editor / race / pause / results flow · lobby (host/join) · LAN
+multiplayer through `net/` · best-of-3/5 series with a random
 map each round · standings panel with lives and position · skid marks and tyre smoke driven by
 lateral slip · baked track surface and cached 36-frame car rotations.
 

@@ -1,4 +1,4 @@
-"""Race setup: track, series length, players and their keys."""
+"""Race setup: track, series length, network mode, players and their keys."""
 
 from __future__ import annotations
 
@@ -19,9 +19,11 @@ OFF = (96, 96, 108)
 
 TRACK_ROW = 0
 SERIES_ROW = 1
-FIRST_PLAYER_ROW = 2
+NETWORK_ROW = 2
+FIRST_PLAYER_ROW = 3
 
 SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
+NETWORK_LABELS = {"off": "OFF", "host": "HOST", "join": "JOIN"}
 
 
 class SetupScene:
@@ -29,14 +31,17 @@ class SetupScene:
         self._game = game
         self._selection = FIRST_PLAYER_ROW
         self._title = pygame.font.Font(None, 96)
-        self._heading = pygame.font.Font(None, 30)
-        self._label = pygame.font.Font(None, 36)
+        self._label = pygame.font.Font(None, 34)
         self._value = pygame.font.Font(None, 32)
         self._small = pygame.font.Font(None, 24)
 
     @property
     def _row_count(self) -> int:
         return FIRST_PLAYER_ROW + self._game.lineup.max_players
+
+    @property
+    def _networked(self) -> bool:
+        return self._game.network_mode != "off"
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -69,22 +74,29 @@ class SetupScene:
 
     def draw(self, surface: pygame.Surface) -> None:
         surface.fill(settings.BACKGROUND)
-        draw_centered(surface, "RACE SETUP", self._title, 72, TEXT)
+        draw_centered(surface, "RACE SETUP", self._title, 66, TEXT)
 
-        series_mode = self._game.series_best_of > 1
         self._draw_choice_row(
             surface,
             TRACK_ROW,
             "TRACK",
-            "RANDOM EACH ROUND" if series_mode else self._game.track.name,
-            170,
-            note=None if series_mode else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
+            "RANDOM EACH ROUND" if self._series_mode else self._game.track.name,
+            150,
+            note=None
+            if self._series_mode
+            else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
         )
+        series_text = "SINGLE RACE" if self._networked else SERIES_LABELS[self._game.series_best_of]
+        self._draw_choice_row(surface, SERIES_ROW, "SERIES", series_text, 205)
         self._draw_choice_row(
-            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 228
+            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 260
         )
-        for index in range(self._game.lineup.max_players):
-            self._draw_player_row(surface, index, 290 + index * 58)
+
+        if self._networked:
+            self._draw_network_note(surface)
+        else:
+            for index in range(self._game.lineup.max_players):
+                self._draw_player_row(surface, index, 320 + index * 52)
 
         draw_centered(
             surface,
@@ -101,6 +113,10 @@ class SetupScene:
             MUTED,
         )
 
+    @property
+    def _series_mode(self) -> bool:
+        return self._game.series_best_of > 1 and not self._networked
+
     def _draw_choice_row(
         self,
         surface: pygame.Surface,
@@ -110,26 +126,51 @@ class SetupScene:
         y: int,
         note: str | None = None,
     ) -> None:
+        disabled = title == "SERIES" and self._networked
         selected = self._selection == row
         self._draw_highlight(surface, y, selected)
-        label = self._label.render(title, True, ACCENT if selected else MUTED)
+        colour = OFF if disabled else (ACCENT if selected else MUTED)
+        label = self._label.render(title, True, colour)
         surface.blit(label, (300, y))
-        rendered = self._value.render(value, True, TEXT)
+        rendered = self._value.render(value, True, OFF if disabled else TEXT)
         surface.blit(rendered, (520, y + 2))
         if note is not None:
             counter = self._small.render(note, True, MUTED)
             surface.blit(counter, (surface.get_width() - 320, y + 8))
+
+    def _draw_network_note(self, surface: pygame.Surface) -> None:
+        draw_centered(
+            surface,
+            "NETWORK RACE",
+            self._small,
+            330,
+            ACCENT,
+        )
+        draw_centered(
+            surface,
+            "you are P1 — the other players join as P2-P4",
+            self._value,
+            370,
+            TEXT,
+        )
+        draw_centered(
+            surface,
+            "client machines: SETUP / NETWORK / JOIN",
+            self._small,
+            415,
+            MUTED,
+        )
 
     def _draw_player_row(self, surface: pygame.Surface, index: int, y: int) -> None:
         lineup = self._game.lineup
         slot = lineup.slots[index]
         selected = self._selection == FIRST_PLAYER_ROW + index
         self._draw_highlight(surface, y, selected)
-        color = TEXT if slot.enabled else OFF
+        colour = TEXT if slot.enabled else OFF
         label = self._label.render(f"P{index + 1}", True, ACCENT if slot.enabled else OFF)
         surface.blit(label, (300, y))
         scheme_text = slot.scheme.describe() if slot.enabled else ""
-        scheme = self._value.render(scheme_text, True, color)
+        scheme = self._value.render(scheme_text, True, colour)
         surface.blit(scheme, (520, y + 2))
         state = "ON" if slot.enabled else "OFF"
         badge = self._value.render(state, True, (110, 230, 130) if slot.enabled else OFF)
@@ -141,30 +182,37 @@ class SetupScene:
     def _draw_highlight(self, surface: pygame.Surface, y: int, selected: bool) -> None:
         if not selected:
             return
-        rect = pygame.Rect(260, y - 10, surface.get_width() - 520, 46)
+        rect = pygame.Rect(260, y - 10, surface.get_width() - 520, 44)
         pygame.draw.rect(surface, (30, 30, 44), rect, border_radius=8)
         pygame.draw.rect(surface, ACCENT, rect, width=2, border_radius=8)
 
     def _adjust(self, step: int) -> None:
-        if self._selection == SERIES_ROW:
+        if self._selection == NETWORK_ROW:
+            self._game.cycle_network()
+        elif self._selection == SERIES_ROW and not self._networked:
             self._game.cycle_series()
-        elif self._selection == TRACK_ROW and self._game.series_best_of == 1:
+        elif self._selection == TRACK_ROW and not self._series_mode:
             self._game.select_track(self._game.track_index + step)
 
     def _open_controls(self) -> None:
-        if self._selection < FIRST_PLAYER_ROW:
+        if self._networked or self._selection < FIRST_PLAYER_ROW:
             return
         from racing.scenes.controls import ControlsScene
 
         self._game.change_scene(ControlsScene(self._game, self._selection - FIRST_PLAYER_ROW))
 
     def _toggle_player(self) -> None:
-        if self._selection < FIRST_PLAYER_ROW:
+        if self._networked or self._selection < FIRST_PLAYER_ROW:
             return
         self._game.lineup.toggle(self._selection - FIRST_PLAYER_ROW)
         self._game.save_lineup()
 
     def _start_race(self) -> None:
+        if self._networked:
+            from racing.scenes.lobby import LobbyScene
+
+            self._game.change_scene(LobbyScene(self._game, self._game.network_mode))
+            return
         if self._game.lineup.enabled_count() == 0:
             return
         if self._game.series_best_of > 1:

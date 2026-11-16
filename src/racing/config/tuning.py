@@ -21,6 +21,7 @@ class CarTuning:
     lateral_grip: float = 7.5  # 1/s, lateral velocity damping
     forward_drag: float = 0.45  # 1/s, rolling resistance
     radius: float = 15.0  # px, collision footprint
+    edge_grace: float = 12.0  # px the car may hang over the kerb before falling
     sprite_scale: int = 2
 
 

@@ -47,7 +47,7 @@ class ResultsScene:
             elif command is Command.QUIT:
                 self._back_to_setup()
             return
-        if command is Command.RESTART:
+        if command is Command.RESTART and not self._race.networked:
             from racing.scenes.race import RaceScene
 
             self._game.change_scene(RaceScene(self._game))
@@ -88,9 +88,8 @@ class ResultsScene:
             draw_centered(surface, line, self._row, top + (place - 1) * 46, colour)
 
         if series is None:
-            draw_centered(
-                surface, "R restart      ESC setup", self._small, surface.get_height() - 70, MUTED
-            )
+            hint = "ESC setup" if self._race.networked else "R restart      ESC setup"
+            draw_centered(surface, hint, self._small, surface.get_height() - 70, MUTED)
             return
 
         labels = [entry.label for entry in self._race.entries]

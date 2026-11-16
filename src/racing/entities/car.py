@@ -20,6 +20,8 @@ RESPAWNING = "respawning"
 ELIMINATED = "eliminated"
 FINISHED = "finished"
 
+CAR_STATES = frozenset({DRIVING, RESPAWNING, ELIMINATED, FINISHED})
+
 CAR_TRANSITIONS: dict[tuple[str, str], str] = {
     (DRIVING, "crash"): RESPAWNING,
     (RESPAWNING, "respawn"): DRIVING,
@@ -104,6 +106,11 @@ class Car:
         self.respawn_timer = 0.0
         self.offscreen_timer = 0.0
         self._fsm.handle("respawn")
+
+    def restore_state(self, state: str) -> None:
+        """Replica only: adopt the host's state without replaying transitions."""
+        if state in CAR_STATES:
+            self._fsm.change(state)
 
     def eliminate(self) -> None:
         self._fsm.handle("eliminate")

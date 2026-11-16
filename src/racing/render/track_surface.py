@@ -102,7 +102,7 @@ def _draw_tarmac_texture(surface: pygame.Surface, track: Track) -> None:
             offset_x = (_hash01(index, speck) - 0.5) * 2.0 * track.half_width * 0.8
             offset_y = (_hash01(speck, index) - 0.5) * 2.0 * track.half_width * 0.8
             position = (round(point.x + offset_x), round(point.y + offset_y))
-            if not track.is_on_road(Vec2(*position), 4.0):
+            if not track.is_on_road(Vec2(*position)):
                 continue
             colour = ROAD_DARK if _hash01(index + speck, 3) < 0.5 else ROAD_LIGHT
             surface.fill(colour, pygame.Rect(position[0], position[1], 3, 2))

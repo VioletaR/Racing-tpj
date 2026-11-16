@@ -34,6 +34,9 @@ def saved_tracks_dir() -> Path:
     return assets_root().parent / "saved_tracks"
 
 
+NETWORK_PORT = 7777  # UDP port the host listens on
+
+
 def controls_path() -> Path:
     """Where per-player key bindings are remembered between sessions."""
     return assets_root().parent / "controls.json"

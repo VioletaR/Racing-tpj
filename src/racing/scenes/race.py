@@ -1,4 +1,11 @@
-"""Race screen: turn input into intents, advance the rules, draw, repeat."""
+"""Race screen: turn input into intents, advance the rules, draw, repeat.
+
+Three modes share the same presentation:
+
+* local      — this process simulates everything;
+* host       — it simulates, accepts remote input commands and broadcasts snapshots;
+* client     — it sends input commands and adopts the host's snapshots instead of simulating.
+"""
 
 from __future__ import annotations
 
@@ -16,8 +23,10 @@ from racing.core.events import (
     LapCompleted,
     RaceFinished,
 )
+from racing.core.intent import Intent
 from racing.entities.brain import Brain
 from racing.gameplay.race import RACING, Race, RaceEntry
+from racing.net.session import ClientSession, HostSession
 from racing.render.effects import Effects
 from racing.render.hud import Hud
 from racing.render.renderer import Renderer
@@ -28,47 +37,69 @@ if TYPE_CHECKING:
 
 MESSAGE_TTL = 2.2
 PALETTES = ("blue", "green", "orange", "white")
+LOST_GRACE = 2.5  # seconds of silence before a client gives up on the host
 
 
 class RaceScene:
-    def __init__(self, game: Game) -> None:
+    def __init__(
+        self,
+        game: Game,
+        race: Race | None = None,
+        session: HostSession | ClientSession | None = None,
+    ) -> None:
         self._game = game
-        self._rules = RaceRules()
-        self._bus = EventBus()
-        active = game.lineup.enabled_indices()
-        self._entries = [
-            RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
-            for order, slot in enumerate(active)
-        ]
-        self._race = Race(
-            game.track,
-            self._rules,
-            CarTuning(),
-            self._bus,
-            game.screen.get_width(),
-            game.screen.get_height(),
-            self._entries,
-        )
+        self._session = session
+        self._race = race or self._build_race()
+        self._rules = self._race.rules
+        self._bus = self._race.bus
         self._renderer = Renderer(self._race, game.track_surface)
         self._hud = Hud()
         self._effects = Effects()
-        self._brains: dict[int, Brain] = {
-            order: KeyboardBrain(game.lineup.slots[slot].scheme)
-            for order, slot in enumerate(active)
-        }
+        self._brains = self._make_brains()
         self._messages: list[tuple[str, float]] = []
         self._paused = False
         self._finish_timer = 0.0
         self._awaiting_start = True
         self._recorded = False
+        self._lost_for = 0.0
+
+    def _build_race(self) -> Race:
+        active = self._game.lineup.enabled_indices()
+        entries = [
+            RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
+            for order, slot in enumerate(active)
+        ]
+        return Race(
+            self._game.track,
+            RaceRules(),
+            CarTuning(),
+            EventBus(),
+            self._game.screen.get_width(),
+            self._game.screen.get_height(),
+            entries,
+        )
+
+    def _make_brains(self) -> dict[int, Brain]:
+        active = self._game.lineup.enabled_indices()
+        slot = active[0] if active else 0
+        scheme = self._game.lineup.slots[slot].scheme
+        if self._session is None:
+            return {
+                order: KeyboardBrain(self._game.lineup.slots[active[order]].scheme)
+                for order in range(len(active))
+            }
+        if self._session.is_host:
+            return {0: KeyboardBrain(scheme)}
+        return {int(self._session.car_id or 0): KeyboardBrain(scheme)}
 
     def handle_event(self, event: pygame.event.Event) -> None:
         command = event_command(event, MENU)
         if command is Command.QUIT:
-            from racing.scenes.setup import SetupScene
-
-            self._game.change_scene(SetupScene(self._game))
-        elif command is Command.PAUSE:
+            self._leave()
+            return
+        if self._session is not None:
+            return  # a network race is not paused or restarted locally
+        if command is Command.PAUSE:
             self._paused = not self._paused
         elif command is Command.RESTART:
             self._game.change_scene(RaceScene(self._game))
@@ -77,7 +108,16 @@ class RaceScene:
         if self._paused:
             return
         intents = {car_id: brain.control() for car_id, brain in self._brains.items()}
-        self._race.update(dt, intents)
+        if isinstance(self._session, HostSession):
+            intents.update(self._session.poll_inputs())
+            self._race.update(dt, intents)
+            self._session.broadcast(self._race.snapshot(), dt)
+        elif isinstance(self._session, ClientSession):
+            if not self._update_client(dt, next(iter(intents.values()), None)):
+                return
+        else:
+            self._race.update(dt, intents)
+
         self._effects.update(dt, self._race.cars)
         if self._awaiting_start and self._race.phase_name == RACING:
             self._awaiting_start = False
@@ -87,13 +127,28 @@ class RaceScene:
         if self._race.is_over:
             self._finish_timer += dt
             if self._finish_timer >= self._rules.finish_freeze:
-                from racing.scenes.results import ResultsScene
+                self._to_results()
 
-                self._game.change_scene(ResultsScene(self._game, self._race))
+    def _update_client(self, dt: float, intent: Intent | None) -> bool:
+        """Follow the host; return False when the scene changed underneath us."""
+        client = self._session
+        assert isinstance(client, ClientSession)
+        client.keepalive(dt)
+        client.poll()
+        if client.snapshot is not None:
+            self._race.apply_snapshot(client.snapshot, dt)
+        if intent is not None:
+            client.send_input(intent, dt)
+        if client.is_lost:
+            self._lost_for += dt
+            if self._lost_for >= LOST_GRACE:
+                self._leave()
+                return False
+        return True
 
     def draw(self, surface: pygame.Surface) -> None:
         self._renderer.draw(surface, self._race, self._effects, self._game.debug)
-        self._hud.draw(surface, self._race, self._rules, self._messages, self._series_note())
+        self._hud.draw(surface, self._race, self._rules, self._messages, self._hud_note())
         if self._paused:
             draw_dim(surface, 170)
             font = pygame.font.Font(None, 110)
@@ -106,12 +161,39 @@ class RaceScene:
                 surface.get_height() // 2 + 50,
                 (180, 180, 190),
             )
+        if isinstance(self._session, ClientSession) and self._session.is_lost:
+            draw_dim(surface, 150)
+            font = pygame.font.Font(None, 90)
+            draw_centered(
+                surface, "CONNECTION LOST", font, surface.get_height() // 2, (232, 96, 96)
+            )
 
-    def _series_note(self) -> str | None:
+    def _hud_note(self) -> str | None:
+        if isinstance(self._session, HostSession):
+            return f"NETWORK  {len(self._session.players) + 1} PLAYERS"
+        if isinstance(self._session, ClientSession):
+            return f"NETWORK  PING {self._session.rtt * 1000:.0f} ms"
         series = self._game.series
         if series is None:
             return None
         return f"BEST OF {series.best_of}   ROUND {series.rounds + 1}"
+
+    def _to_results(self) -> None:
+        self._close_session()
+        from racing.scenes.results import ResultsScene
+
+        self._game.change_scene(ResultsScene(self._game, self._race))
+
+    def _leave(self) -> None:
+        self._close_session()
+        from racing.scenes.setup import SetupScene
+
+        self._game.change_scene(SetupScene(self._game))
+
+    def _close_session(self) -> None:
+        if self._session is not None:
+            self._session.close()
+            self._session = None
 
     def _consume_events(self) -> None:
         for event in self._bus.drain():

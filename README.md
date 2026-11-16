@@ -68,6 +68,18 @@ starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
 
 ![Series result](docs/series.png)
 
+## Multiplayer (LAN)
+
+Setup has a `NETWORK` row. Choose `HOST` on one machine, `JOIN` on the others (they type the host's
+IP address in the lobby), then press `ENTER` on the host. The host simulates the race and publishes
+snapshots 20 times a second; each client sends its input 30 times a second and draws the host's
+state. The host is P1 and up to three clients join as P2-P4, on whatever map the host selected.
+
+UDP port 7777 by default. The wire format, sequencing, stale-data policy and validation rules live in
+`src/racing/net/` and are documented in `GUIDELINES.md` §10.
+
+![Multiplayer client](docs/net.png)
+
 ## Quality gates
 
 ```bash
