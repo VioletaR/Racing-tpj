@@ -50,9 +50,17 @@ def step_body(
     intent: Intent,
     dt: float,
     tuning: CarTuning,
+    speed_factor: float = 1.0,
 ) -> None:
-    """Advance ``body`` by ``dt`` seconds under ``intent``."""
+    """Advance ``body`` by ``dt`` seconds under ``intent``.
+
+    ``speed_factor`` scales the drive (power-ups, sticky puddles); grip and drag
+    stay the car's own so a boosted car still handles like itself.
+    """
     command = intent.clamped()
+    factor = max(0.05, speed_factor)
+    acceleration = tuning.acceleration * factor
+    reverse_acceleration = tuning.reverse_acceleration * factor
 
     forward_speed = body.forward_speed
     authority = min(abs(forward_speed) / tuning.steering_speed_ref, 1.0)
@@ -62,12 +70,12 @@ def step_body(
 
     forward = body.forward
     if command.throttle > 0.0:
-        body.velocity += forward * (tuning.acceleration * command.throttle * dt)
+        body.velocity += forward * (acceleration * command.throttle * dt)
     elif command.throttle < 0.0:
         if forward_speed > 30.0:
             body.velocity += forward * (tuning.brake_deceleration * command.throttle * dt)
         else:
-            body.velocity += forward * (tuning.reverse_acceleration * command.throttle * dt)
+            body.velocity += forward * (reverse_acceleration * command.throttle * dt)
 
     forward = body.forward
     along = forward * body.velocity.dot(forward)
@@ -77,10 +85,11 @@ def step_body(
     body.velocity = along + sideways
 
     capped = body.velocity.dot(forward)
-    top_speed = tuning.max_speed
+    top_speed = tuning.max_speed * factor
+    reverse_speed = tuning.max_reverse_speed * factor
     if capped > top_speed:
         body.velocity -= forward * (capped - top_speed)
-    elif capped < -tuning.max_reverse_speed:
-        body.velocity -= forward * (capped + tuning.max_reverse_speed)
+    elif capped < -reverse_speed:
+        body.velocity -= forward * (capped + reverse_speed)
 
     body.position += body.velocity * dt

@@ -8,6 +8,7 @@ from racing.config import settings
 from racing.entities.car import RESPAWNING
 from racing.gameplay.race import Race
 from racing.render.effects import Effects
+from racing.render.powerups import PowerUpView
 from racing.render.sprites import CarAtlas
 
 DEBUG_TEXT = (240, 240, 240)
@@ -17,7 +18,11 @@ class Renderer:
     def __init__(self, race: Race, track_surface: pygame.Surface) -> None:
         self._map = track_surface
         self._atlas = CarAtlas.load(settings.car_atlas_path(), race.cars[0].tuning.sprite_scale)
+        self._powerups = PowerUpView()
         self._debug_font = pygame.font.Font(None, 20)
+
+    def tick(self, dt: float) -> None:
+        self._powerups.tick(dt)
 
     def draw(
         self,
@@ -28,14 +33,17 @@ class Renderer:
     ) -> None:
         view = race.camera.view
         target.blit(self._map, (0, 0), pygame.Rect(*view.as_rect()))
+        self._powerups.draw_ground(target, view, race.powerups)
         effects.draw_ground(target, view)
         for car in race.cars:
             if car.state == RESPAWNING:
                 continue
             sprite = self._atlas.frame(car.palette, car.body.heading)
             position = (round(car.position.x - view.x), round(car.position.y - view.y))
+            self._powerups.draw_boost(target, view, position, car)
             target.blit(sprite, sprite.get_rect(center=position))
         effects.draw_air(target, view)
+        self._powerups.draw_air(target, view, race.powerups)
         if debug:
             self._draw_debug(target, race)
 

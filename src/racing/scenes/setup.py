@@ -19,10 +19,12 @@ OFF = (96, 96, 108)
 
 TRACK_ROW = 0
 SERIES_ROW = 1
-NETWORK_ROW = 2
-FIRST_PLAYER_ROW = 3
+MODE_ROW = 2
+NETWORK_ROW = 3
+FIRST_PLAYER_ROW = 4
 
 SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
+MODE_LABELS = {False: "NORMAL", True: "HOT POTATO"}
 NETWORK_LABELS = {"off": "OFF", "host": "HOST", "join": "JOIN"}
 
 
@@ -83,23 +85,25 @@ class SetupScene:
             TRACK_ROW,
             "TRACK",
             "RANDOM EACH ROUND" if self._series_mode else self._game.track.name,
-            150,
+            140,
             note=None
             if self._series_mode
             else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
         )
-        series_text = SERIES_LABELS[self._game.series_best_of]
-        self._draw_choice_row(surface, SERIES_ROW, "SERIES", series_text, 205)
         self._draw_choice_row(
-            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 260
+            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 190
+        )
+        self._draw_choice_row(surface, MODE_ROW, "MODE", MODE_LABELS[self._game.hot_potato], 240)
+        self._draw_choice_row(
+            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 290
         )
 
         if self._networked:
-            self._draw_player_row(surface, self._local_slot, 320)
+            self._draw_player_row(surface, self._local_slot, 350)
             self._draw_network_note(surface)
         else:
             for index in range(self._game.lineup.max_players):
-                self._draw_player_row(surface, index, 320 + index * 52)
+                self._draw_player_row(surface, index, 350 + index * 48)
 
         draw_centered(
             surface,
@@ -150,21 +154,21 @@ class SetupScene:
             surface,
             "NETWORK RACE — you are P1, C changes your keys",
             self._value,
-            385,
+            410,
             TEXT,
         )
         draw_centered(
             surface,
             "the other machines join as P2-P4 with their own controls",
             self._small,
-            425,
+            448,
             MUTED,
         )
         draw_centered(
             surface,
             "client machines: SETUP / NETWORK / JOIN",
             self._small,
-            460,
+            480,
             MUTED,
         )
 
@@ -196,6 +200,8 @@ class SetupScene:
     def _adjust(self, step: int) -> None:
         if self._selection == NETWORK_ROW:
             self._game.cycle_network()
+        elif self._selection == MODE_ROW:
+            self._game.cycle_mode()
         elif self._selection == SERIES_ROW:
             self._game.cycle_series(step)
         elif self._selection == TRACK_ROW and not self._series_mode:

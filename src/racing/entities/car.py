@@ -46,6 +46,9 @@ class Car:
     respawn_timer: float = 0.0
     offscreen_timer: float = 0.0
     finished_at: float | None = None
+    speed_factor: float = 1.0  # power-ups: >1 boosted, <1 stuck
+    boost_timer: float = 0.0
+    slow_timer: float = 0.0
     _fsm: FiniteStateMachine = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -85,7 +88,7 @@ class Car:
 
     def drive(self, intent: Intent, dt: float) -> None:
         if self._fsm.state == DRIVING:
-            step_body(self.body, intent, dt, self.tuning)
+            step_body(self.body, intent, dt, self.tuning, self.speed_factor)
 
     def begin_respawn(self, delay: float) -> None:
         self.respawn_timer = delay

@@ -34,6 +34,7 @@ class Game:
         self.series: Series | None = None
         self.series_best_of = 1
         self.network_mode = "off"  # off | host | join
+        self.hot_potato = False  # mode: touching anything explodes
         self.net_session: HostSession | ClientSession | None = None
         self._rng = random.Random()
         self._surface: pygame.Surface | None = None
@@ -52,6 +53,9 @@ class Game:
     @staticmethod
     def _read_tracks() -> list[Track]:
         return load_tracks(settings.tracks_dir()) + load_tracks(settings.saved_tracks_dir())
+
+    def cycle_mode(self) -> None:
+        self.hot_potato = not self.hot_potato
 
     def cycle_network(self) -> None:
         self.network_mode = {"off": "host", "host": "join", "join": "off"}[self.network_mode]

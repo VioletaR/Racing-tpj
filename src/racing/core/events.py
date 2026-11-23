@@ -38,6 +38,18 @@ class CarRespawned(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class PowerUpCollected(Event):
+    car_id: int
+    kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class CarBombed(Event):
+    car_id: int
+    by_car_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class RaceFinished(Event):
     ranking: tuple[int, ...]
     race_time: float

@@ -89,6 +89,7 @@ src/racing/
   world/             tilemap.py, track.py, loader.py (JSON <-> Track), camera.py,
                      track_builder.py (waypoints -> playable track)
   gameplay/          race.py (laps, lives, elimination, finish) — the only rules owner;
+                     powerups.py (pickups, puddles, boosts — writes Car.speed_factor only);
                      series.py (best-of-N wins, random maps); focus.py (camera target)
   controls/          commands.py (commands + schemes), lineup.py (players, per-key bindings,
                      persistence), keyboard.py
@@ -363,12 +364,19 @@ simulation, clients propose inputs, and every process renders the same state.
 - **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, at most `MAX_DATAGRAMS_PER_FRAME` datagrams
   parsed per frame, and every send wrapped so a vanished peer cannot raise into the loop
   [D8 §Network I/O].
+- **G-N9 (MUST)** Power-ups are rules, not presentation: `gameplay/powerups.py` owns zones, puddles
+  and timers, and writes only `Car.speed_factor` — the physics reads that and never knows a pickup
+  exists. Only the host simulates them; snapshots carry zone cooldowns, live puddles and each car's
+  boost/slow timers, so clients render exactly what the host ruled.
 - **G-N8 (MUST)** The host owns the match: map choice, series length, restarts and the next round.
   A START message is also the restart announcement — clients adopt whichever race it describes,
   wherever they are (lobby, race or results), so a restart or a new series round needs no extra
   message type. Clients never decide a round's map; they receive it. The host lobby exposes the
   same match settings as the setup screen, and the series object is created when the host starts
-  (not in setup), so the setting cannot be silently dropped on the way to the lobby.
+  (not in setup), so the setting cannot be silently dropped on the way to the lobby. The series
+  score changes when a round is won, which is *after* the next START is announced, so it also rides
+  in every SNAPSHOT — a client that only learned it from START would show every score one round
+  behind.
 - **G-N7 (SHOULD)** Discovery: a host announces once a second on `DISCOVERY_PORT` (7778) to the
   broadcast address and to loopback (so two instances on one machine see each other); a client lists
   games it has heard from within `SERVER_TTL` and forgets the rest. The announcement carries the game
@@ -438,7 +446,8 @@ crash recovery at the last passed checkpoint when the pack is close, and a progr
 just behind the leader when it is not (the cursor is resynced so the lap still completes) · in-game map editor
 (waypoints, obstacles, naming, save-and-play) sharing one builder with the bundled-track script ·
 title / setup / controls / editor / race / pause / results flow · lobby (host/join) · LAN
-multiplayer through `net/` · best-of-3/5 series with a random
+multiplayer through `net/` · five power-ups (local boost, global rush, sticky puddle, life, bomb)
+replicated in snapshots · hot-potato mode (contact explodes) · best-of-3/5 series with a random
 map each round · standings panel with lives and position · skid marks and tyre smoke driven by
 lateral slip · baked track surface and cached 36-frame car rotations.
 

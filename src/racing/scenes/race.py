@@ -17,16 +17,19 @@ from racing.config.tuning import CarTuning, RaceRules
 from racing.controls.commands import MENU, Command, event_command
 from racing.controls.keyboard import KeyboardBrain
 from racing.core.events import (
+    CarBombed,
     CarCrashed,
     CarEliminated,
     EventBus,
     LapCompleted,
+    PowerUpCollected,
     RaceFinished,
 )
 from racing.core.intent import Intent
 from racing.entities.brain import Brain
+from racing.entities.car import RESPAWNING
 from racing.gameplay.race import RACING, Race, RaceEntry
-from racing.net.match import host_race, read_start
+from racing.net.match import host_race, read_series, read_start, series_payload
 from racing.net.session import ClientSession, HostSession
 from racing.render.effects import Effects
 from racing.render.hud import Hud
@@ -65,6 +68,7 @@ class RaceScene:
         self._awaiting_start = True
         self._recorded = False
         self._lost_for = 0.0
+        self._last_states: dict[int, str] = {car.car_id: car.state for car in self._race.cars}
 
     def _build_race(self) -> Race:
         active = self._game.lineup.enabled_indices()
@@ -72,7 +76,7 @@ class RaceScene:
             RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
             for order, slot in enumerate(active)
         ]
-        return Race(
+        race = Race(
             self._game.track,
             RaceRules(),
             CarTuning(),
@@ -81,6 +85,8 @@ class RaceScene:
             self._game.screen.get_height(),
             entries,
         )
+        race.hot_potato = self._game.hot_potato
+        return race
 
     def _make_brains(self) -> dict[int, Brain]:
         active = self._game.lineup.enabled_indices()
@@ -127,7 +133,11 @@ class RaceScene:
         if isinstance(self._session, HostSession):
             intents.update(self._session.poll_inputs())
             self._race.update(dt, intents)
-            self._session.broadcast(self._race.snapshot(), dt)
+            # The series score changes when a round is won, not when the next one is
+            # announced; carrying it in every snapshot keeps clients current.
+            snapshot = self._race.snapshot()
+            snapshot["series"] = series_payload(self._game.series)
+            self._session.broadcast(snapshot, dt)
         elif self._is_client:
             if not self._update_client(dt, next(iter(intents.values()), None)):
                 return
@@ -135,6 +145,7 @@ class RaceScene:
             self._race.update(dt, intents)
 
         self._effects.update(dt, self._race.cars)
+        self._renderer.tick(dt)
         if self._awaiting_start and self._race.phase_name == RACING:
             self._awaiting_start = False
             self._notify("GO!")
@@ -156,8 +167,11 @@ class RaceScene:
             race = read_start(self._game, payload)
             if race is not None:
                 self._reset_match(race)
+        if client.snapshot is not None and "series" in client.snapshot:
+            self._game.series = read_series(client.snapshot)
         if client.snapshot is not None:
             self._race.apply_snapshot(client.snapshot, dt)
+            self._spawn_explosions()
         if intent is not None:
             client.send_input(intent, dt)
         if client.is_lost:
@@ -190,20 +204,25 @@ class RaceScene:
             )
 
     def _hud_note(self) -> str | None:
+        mode = "HOT POTATO" if self._race.hot_potato else None
         if self._is_host:
             host = self._session
             assert isinstance(host, HostSession)
             note = f"NETWORK  {len(host.players) + 1} PLAYERS"
             series = self._game.series
-            return f"{note}   BEST OF {series.best_of}" if series is not None else note
+            if series is not None:
+                note = f"{note}   BEST OF {series.best_of}"
+            return f"{note}   {mode}" if mode else note
         if self._is_client:
             client = self._session
             assert isinstance(client, ClientSession)
-            return f"NETWORK  PING {client.rtt * 1000:.0f} ms"
+            note = f"NETWORK  PING {client.rtt * 1000:.0f} ms"
+            return f"{note}   {mode}" if mode else note
         series = self._game.series
         if series is None:
-            return None
-        return f"BEST OF {series.best_of}   ROUND {series.rounds + 1}"
+            return mode
+        note = f"BEST OF {series.best_of}   ROUND {series.rounds + 1}"
+        return f"{note}   {mode}" if mode else note
 
     def _restart_race(self) -> None:
         race = host_race(self._game, self._track, list(self._entries), self._rules)
@@ -223,10 +242,18 @@ class RaceScene:
         self._awaiting_start = True
         self._recorded = False
         self._lost_for = 0.0
+        self._last_states = {car.car_id: car.state for car in race.cars}
         if self._is_client:
             client = self._session
             assert isinstance(client, ClientSession)
             client.snapshot = None
+
+    def _spawn_explosions(self) -> None:
+        """Clients have no events: a car switching to respawning is the explosion."""
+        for car in self._race.cars:
+            if car.state == RESPAWNING and self._last_states.get(car.car_id) != RESPAWNING:
+                self._effects.explode(car.position)
+            self._last_states[car.car_id] = car.state
 
     def _to_results(self) -> None:
         from racing.scenes.results import ResultsScene
@@ -244,8 +271,19 @@ class RaceScene:
             if isinstance(event, LapCompleted):
                 self._notify(f"{self._label(event.car_id)}  LAP {event.lap}")
             elif isinstance(event, CarCrashed):
-                what = "LEFT THE SCREEN" if event.reason == "off-screen" else "CRASHED"
-                self._notify(f"{self._label(event.car_id)}  {what}")
+                car = self._race.car(event.car_id)
+                if event.reason in ("bomb", "hot-potato"):
+                    self._effects.explode(car.position)
+                what = {
+                    "off-screen": "LEFT THE SCREEN",
+                    "bomb": "BOMBED",
+                    "hot-potato": "EXPLODED",
+                }.get(event.reason, "CRASHED")
+                self._notify(f"{car.label}  {what}")
+            elif isinstance(event, PowerUpCollected):
+                self._notify(f"{self._label(event.car_id)}  {event.kind.upper()}")
+            elif isinstance(event, CarBombed):
+                self._notify(f"{self._label(event.car_id)}  BOMBED")
             elif isinstance(event, CarEliminated):
                 self._notify(f"{self._label(event.car_id)}  ELIMINATED")
             elif isinstance(event, RaceFinished) and event.ranking:

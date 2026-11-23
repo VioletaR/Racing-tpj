@@ -21,7 +21,13 @@ if TYPE_CHECKING:
     from racing.world.track import Track
 
 
-def build_race(game: Game, track: Track, entries: list[RaceEntry], rules: RaceRules) -> Race:
+def build_race(
+    game: Game,
+    track: Track,
+    entries: list[RaceEntry],
+    rules: RaceRules,
+    hot_potato: bool = False,
+) -> Race:
     """A networked race on either side: same cars, same rules, same map."""
     race = Race(
         track,
@@ -33,15 +39,18 @@ def build_race(game: Game, track: Track, entries: list[RaceEntry], rules: RaceRu
         entries,
     )
     race.networked = True
+    race.hot_potato = hot_potato
     return race
 
 
 def host_race(game: Game, track: Track, entries: list[RaceEntry], rules: RaceRules) -> Race:
     """Build the host's race and announce it, so every client lines up with it."""
-    race = build_race(game, track, entries, rules)
+    race = build_race(game, track, entries, rules, game.hot_potato)
     session = game.net_session
     if isinstance(session, HostSession):
-        session.announce_start(track.name, entries, rules, series=game.series)
+        session.announce_start(
+            track.name, entries, rules, series=game.series, hot_potato=game.hot_potato
+        )
     return race
 
 
@@ -60,7 +69,13 @@ def read_start(game: Game, payload: dict[str, Any]) -> Race | None:
     game.select_track(index)
     game.series = read_series(payload)
     try:
-        return build_race(game, game.tracks[index], entries, read_rules(payload))
+        return build_race(
+            game,
+            game.tracks[index],
+            entries,
+            read_rules(payload),
+            hot_potato=bool(payload.get("hot_potato")),
+        )
     except ValueError:
         return None
 

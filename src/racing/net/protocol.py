@@ -16,7 +16,7 @@ from typing import Any
 
 from racing.core.intent import Intent
 
-VERSION = 1
+VERSION = 2  # snapshot rows gained boost/slow timers
 MAX_PACKET = 1200  # bytes, comfortably below a typical MTU
 MAX_CLIENTS = 3  # the host is player one, so four cars in total
 

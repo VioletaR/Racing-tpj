@@ -68,6 +68,37 @@ starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
 
 ![Series result](docs/series.png)
 
+## Power-ups
+
+Five pickups sit on the racing line, each drawn as a coloured ring with its letter. Drive through
+one and it fires automatically, then the spot goes dark for ten seconds:
+
+| Ring | Pickup | Effect |
+| ---- | ------ | ------ |
+| `S` blue | speed | the collector only, ×1.5 top speed for 4 s |
+| `G` gold | global rush | **everyone** ×2 top speed for 4 s — really fast |
+| `P` green | sticky | drops a puddle behind you; rivals who drive into it are slowed to ×0.45 |
+| `+` pink | life | one extra life, up to 9 |
+| `B` red | bomb | crashes one random other car |
+
+Boosted cars get a gold glow and a triangle in the standings; a green dot means a car is stuck. A
+yellow `SUPER SPEED` banner counts down the global rush. Online, power-ups are part of the host's
+simulation and arrive in snapshots, so clients see the same pickups, puddles and timers.
+
+![Power-ups in play](docs/powerups.png)
+
+All the feel numbers — zone count, pickup radius, respawn, durations, factors, puddle size and
+lifetime — live in `PowerUpTuning` in `src/racing/config/tuning.py`.
+
+### Hot potato mode
+
+`MODE  HOT POTATO` in setup turns every car into a hot potato: **touching another car or a block
+explodes both cars** instead of bouncing off, and the crash costs a life as usual. The mode travels
+with the match — online the host decides it and clients follow — and the HUD shows `HOT POTATO` for
+the whole race so nobody is surprised by the first bump.
+
+![Hot potato explosion](docs/hot_potato.png)
+
 ## Multiplayer (LAN)
 
 Setup has a `NETWORK` row. A host chooses `HOST`; its lobby announces the game on the local network
@@ -108,7 +139,7 @@ src/racing/
   entities/       Car (body + lives + behaviour FSM), Brain protocol
   physics/        arcade integration, collision detection and resolution
   world/          tilemap, track (racing line + arc lengths), JSON loader, track builder, camera
-  gameplay/       race rules (laps, lives, elimination, finish) and best-of-N series
+  gameplay/       race rules (laps, lives, elimination, finish), power-ups, best-of-N series
   controls/       key bindings and player schemes, lineup, keyboard driver
   render/         renderer, baked track surface, sprite atlas, HUD, effects
 assets/

@@ -88,7 +88,7 @@ class ResultsScene:
     def draw(self, surface: pygame.Surface) -> None:
         surface.fill(settings.BACKGROUND)
         series = self._game.series
-        heading = "ROUND RESULT" if series is not None and not self._client else "RESULTS"
+        heading = "ROUND RESULT" if series is not None else "RESULTS"
         draw_centered(surface, heading, self._title, 80, TEXT)
 
         ranking = self._race.ranking()
@@ -154,7 +154,7 @@ class ResultsScene:
         from racing.core.events import EventBus
         from racing.gameplay.race import Race
 
-        return Race(
+        race = Race(
             self._game.track,
             self._race.rules,
             CarTuning(),
@@ -163,6 +163,8 @@ class ResultsScene:
             self._game.screen.get_height(),
             list(self._race.entries),
         )
+        race.hot_potato = self._game.hot_potato
+        return race
 
     def _open_race(self, race: Race) -> None:
         from racing.scenes.race import RaceScene

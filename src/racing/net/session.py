@@ -108,6 +108,7 @@ class HostSession:
         entries: Sequence[RaceEntry],
         rules: RaceRules,
         series: Series | None = None,
+        hot_potato: bool = False,
     ) -> None:
         self.started = True
         body = {
@@ -121,6 +122,7 @@ class HostSession:
                 "offscreen_grace": rules.offscreen_grace,
                 "finish_freeze": rules.finish_freeze,
             },
+            "hot_potato": hot_potato,
             "series": None
             if series is None
             else {

@@ -80,9 +80,25 @@ class Hud:
             f"L{min(car.laps + 1, rules.laps_to_win)}/{rules.laps_to_win}", True, TEXT
         )
         panel.blit(lap, (origin[0] + 150, origin[1] + 7))
+        self._draw_effect_marker(panel, car, (origin[0] + 186, origin[1] + ROW_HEIGHT // 2))
         self._draw_lives(
             panel, car.lives, rules.lives, (origin[0] + 212, origin[1] + ROW_HEIGHT // 2)
         )
+
+    @staticmethod
+    def _draw_effect_marker(panel: pygame.Surface, car: Car, centre: tuple[int, int]) -> None:
+        if car.boost_timer > 0.0:
+            pygame.draw.polygon(
+                panel,
+                (255, 206, 64),
+                [
+                    (centre[0], centre[1] - 7),
+                    (centre[0] + 6, centre[1] + 5),
+                    (centre[0] - 6, centre[1] + 5),
+                ],
+            )
+        elif car.slow_timer > 0.0:
+            pygame.draw.circle(panel, (120, 210, 100), centre, 5)
 
     @staticmethod
     def _draw_lives(

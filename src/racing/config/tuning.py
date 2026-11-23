@@ -38,6 +38,25 @@ class RaceRules:
 
 
 @dataclass(frozen=True, slots=True)
+class PowerUpTuning:
+    """Pickups: how many, how long they last, and how hard they hit."""
+
+    zones: int = 5  # pickups spread around the racing line
+    pickup_radius: float = 55.0  # px
+    respawn: float = 10.0  # s before a used zone returns
+    boost_duration: float = 4.0  # s of local speed-up
+    boost_factor: float = 1.5  # multiplier on top speed
+    global_duration: float = 4.0  # s of "everyone is really fast"
+    global_factor: float = 2.0
+    puddle_radius: float = 70.0  # px
+    puddle_lifetime: float = 12.0  # s
+    puddle_slow: float = 0.45  # speed multiplier while stuck
+    puddle_owner_grace: float = 1.0  # s the dropper is immune to its own puddle
+    puddle_slow_stick: float = 0.6  # s the slow lingers after leaving
+    life_cap: int = 9
+
+
+@dataclass(frozen=True, slots=True)
 class CameraTuning:
     follow_speed: float = 9.0  # 1/s, exponential smoothing of the centre
     switch_margin: float = 40.0  # px of lead along the line needed to change car

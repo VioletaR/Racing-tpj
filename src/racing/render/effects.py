@@ -19,6 +19,9 @@ from racing.world.camera import View
 
 MAX_MARKS = 600
 MAX_SMOKE = 140
+MAX_BLASTS = 24
+BLAST_LIFE = 0.55
+BLAST_COLORS = ((255, 232, 140), (255, 170, 70), (226, 84, 46))
 
 MARK_COLOR = (30, 21, 14)
 SMOKE_COLOR = (214, 214, 214)
@@ -28,6 +31,13 @@ SMOKE_COLOR = (214, 214, 214)
 class SkidMark:
     position: Vec2
     heading: float
+    life: float
+    max_life: float
+
+
+@dataclass(slots=True)
+class Blast:
+    position: Vec2
     life: float
     max_life: float
 
@@ -52,6 +62,7 @@ class Effects:
         self.tuning = tuning or EffectsTuning()
         self._marks: list[SkidMark] = []
         self._smoke: list[SmokePuff] = []
+        self._blasts: list[Blast] = []
         self._mark_cooldown: dict[int, float] = {}
         self._smoke_cooldown: dict[int, float] = {}
         self._ground: pygame.Surface | None = None
@@ -65,6 +76,15 @@ class Effects:
     def smoke_count(self) -> int:
         return len(self._smoke)
 
+    @property
+    def blast_count(self) -> int:
+        return len(self._blasts)
+
+    def explode(self, position: Vec2) -> None:
+        """A car blew up: one short-lived burst at ``position``."""
+        self._blasts.append(Blast(position, BLAST_LIFE, BLAST_LIFE))
+        del self._blasts[:-MAX_BLASTS]
+
     def update(self, dt: float, cars: Sequence[Car]) -> None:
         for mark in self._marks:
             mark.life -= dt
@@ -73,6 +93,9 @@ class Effects:
             puff.life -= dt
             puff.position += puff.velocity * dt
         self._smoke = [puff for puff in self._smoke if puff.life > 0.0]
+        for blast in self._blasts:
+            blast.life -= dt
+        self._blasts = [blast for blast in self._blasts if blast.life > 0.0]
 
         for car in cars:
             self._emit_for(car, dt)
@@ -99,6 +122,7 @@ class Effects:
         target.blit(overlay, (0, 0))
 
     def draw_air(self, target: pygame.Surface, view: View) -> None:
+        self._draw_blasts(target, view)
         if not self._smoke:
             return
         overlay = self._overlay("air", target.get_size())
@@ -191,3 +215,15 @@ class Effects:
         value = (first * 374761393 + second * 668265263) & 0xFFFFFFFF
         value = ((value ^ (value >> 13)) * 1274126177) & 0xFFFFFFFF
         return ((value ^ (value >> 16)) & 0xFFFF) / 32767.5 - 1.0
+
+    def _draw_blasts(self, target: pygame.Surface, view: View) -> None:
+        for blast in self._blasts:
+            if not view.contains(blast.position, margin=60.0):
+                continue
+            fade = max(0.0, blast.life / blast.max_life)
+            centre = (round(blast.position.x - view.x), round(blast.position.y - view.y))
+            for index, colour in enumerate(BLAST_COLORS):
+                radius = round((14 + index * 12) * (1.6 - 0.6 * fade))
+                pygame.draw.circle(target, colour, centre, max(2, radius), 0 if index == 0 else 3)
+            ring = round(46 * (1.0 + (1.0 - fade)))
+            pygame.draw.circle(target, (255, 214, 120), centre, ring, 2)

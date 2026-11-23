@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
-from racing.config.tuning import CameraTuning, CarTuning, RaceRules
+from racing.config.tuning import CameraTuning, CarTuning, PowerUpTuning, RaceRules
 from racing.core.events import (
     CarCrashed,
     CarEliminated,
@@ -27,6 +27,7 @@ from racing.core.intent import Intent
 from racing.core.vec2 import Vec2, wrap_angle
 from racing.entities.car import RESPAWNING, Car
 from racing.gameplay.focus import choose_focus
+from racing.gameplay.powerups import PowerUps
 from racing.physics.body import substep_count
 from racing.physics.collision import resolve_bodies, resolve_solid_tiles
 from racing.world.camera import Camera
@@ -110,6 +111,8 @@ class Race:
         self.phase_time = 0.0
         self.elapsed = 0.0
         self.networked = False  # a replicated race cannot be restarted locally
+        self.hot_potato = False  # mode: touching another car or a block explodes
+        self.powerups = PowerUps(PowerUpTuning(), bus, track)
         self.camera.snap(self.camera_focus(), track.width_px, track.height_px)
 
     @property
@@ -135,6 +138,7 @@ class Race:
                 self.phase_time = 0.0
         elif self.phase.state == RACING:
             self.elapsed += dt
+            self.powerups.update(dt, self)
             self._simulate(dt, commands)
             self._update_laps()
             self._update_offscreen(dt)
@@ -152,6 +156,7 @@ class Race:
             "phase": self.phase.state,
             "phase_time": round(self.phase_time, 4),
             "elapsed": round(self.elapsed, 3),
+            "powerups": self.powerups.snapshot(),
             "cars": [
                 (
                     round(car.position.x, 1),
@@ -164,6 +169,8 @@ class Race:
                     round(car.progress, 1),
                     car.state,
                     car.finished_at,
+                    round(car.boost_timer, 2),
+                    round(car.slow_timer, 2),
                 )
                 for car in self.cars
             ],
@@ -188,10 +195,23 @@ class Race:
             return
         blend = 1.0 - math.exp(-smoothing * dt)
         for car, row in zip(self.cars, rows, strict=False):
-            if not isinstance(row, tuple | list) or len(row) != 10:
+            if not isinstance(row, tuple | list) or len(row) != 12:
                 continue
             try:
-                x, y, heading, vx, vy, laps, lives, progress, state, finished_at = row
+                (
+                    x,
+                    y,
+                    heading,
+                    vx,
+                    vy,
+                    laps,
+                    lives,
+                    progress,
+                    state,
+                    finished_at,
+                    boost,
+                    slow,
+                ) = row
                 target = Vec2(float(x), float(y))
                 car.body.position = car.body.position + (target - car.body.position) * blend
                 car.body.heading += wrap_angle(float(heading) - car.body.heading) * blend
@@ -201,12 +221,23 @@ class Race:
                 car.progress = float(progress)
                 car.last_distance = car.progress % self.track.length
                 car.finished_at = None if finished_at is None else float(finished_at)
+                car.boost_timer = float(boost)
+                car.slow_timer = float(slow)
+                car.speed_factor = 1.0
                 if isinstance(state, str):
                     car.restore_state(state)
             except (TypeError, ValueError):
                 continue
+        powerups = snapshot.get("powerups")
+        if isinstance(powerups, dict):
+            self.powerups.apply_snapshot(powerups)
         self._update_focus()
         self.camera.update(self.camera_focus(), self.track.width_px, self.track.height_px, dt)
+
+    def force_crash(self, car: Car, reason: str = "bomb") -> None:
+        """Damage a car from outside the physics (a bomb), through the rules."""
+        if car.is_driving:
+            self._lose_life(car, reason)
 
     def ranking(self) -> list[int]:
         """Car ids, best first: finishers by time, then by progress along the line."""
@@ -265,17 +296,28 @@ class Race:
             for car in self.cars:
                 if not car.is_driving:
                     continue
-                resolve_solid_tiles(self.track.tiles, car.body, car.tuning.radius)
+                contact = resolve_solid_tiles(self.track.tiles, car.body, car.tuning.radius)
                 if not self.track.is_on_road(
                     car.position, car.tuning.edge_grace, car.last_distance
                 ):
                     self._lose_life(car)
+                elif contact and self.hot_potato:
+                    self._explode(car)
 
     def _resolve_contacts(self) -> None:
         driving = [car for car in self.cars if car.is_driving]
         for first, second in combinations(driving, 2):
             radius = (first.tuning.radius + second.tuning.radius) / 2.0
-            resolve_bodies(first.body, second.body, radius)
+            if not resolve_bodies(first.body, second.body, radius):
+                continue
+            if self.hot_potato:
+                self._explode(first)
+                self._explode(second)
+
+    def _explode(self, car: Car) -> None:
+        """Hot-potato contact: the car blows up instead of just bouncing."""
+        if car.is_driving:
+            self._lose_life(car, "hot-potato")
 
     def _update_laps(self) -> None:
         """Advance progress along the line and count start-line crossings."""
