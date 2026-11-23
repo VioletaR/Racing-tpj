@@ -78,6 +78,10 @@ class LobbyScene:
         if isinstance(self._game.net_session, HostSession):
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self._start_host_race()
+            elif event.key in (pygame.K_LEFT, pygame.K_a):
+                self._game.cycle_series(-1)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                self._game.cycle_series(1)
             return
         if self._client is not None:
             return  # connected: waiting for the host to start
@@ -150,14 +154,26 @@ class LobbyScene:
             self._draw_player_line(
                 surface, f"P{order}   {where}:{port}", 290 + (order - 1) * 40, TEXT
             )
+        series = (
+            "BEST OF 3"
+            if self._game.series_best_of == 3
+            else ("BEST OF 5" if self._game.series_best_of == 5 else "SINGLE RACE")
+        )
+        draw_centered(surface, f"SERIES   {series}", self._body, 470, TEXT)
         draw_centered(
             surface,
             "players on this network find this game automatically",
             self._small,
-            480,
+            510,
             MUTED,
         )
-        draw_centered(surface, "ENTER start the race", self._row, 525, TEXT)
+        draw_centered(
+            surface,
+            "LEFT/RIGHT change series      ENTER start the race",
+            self._row,
+            555,
+            TEXT,
+        )
 
     def _draw_client(self, surface: pygame.Surface) -> None:
         client = self._client
@@ -241,6 +257,10 @@ class LobbyScene:
         host = self._game.net_session
         if not isinstance(host, HostSession):
             return
+        if self._game.series_best_of > 1:
+            self._game.start_series(self._game.series_best_of)
+        else:
+            self._game.series = None
         entries = self._host_entries(len(host.players))
         race = host_race(self._game, self._game.track, entries, RaceRules())
         self._close_beacon()

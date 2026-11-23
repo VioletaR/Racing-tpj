@@ -8,7 +8,7 @@ import pygame
 
 from racing.config import settings
 from racing.controls.lineup import load_lineup, save_lineup
-from racing.gameplay.series import Series, choose_map
+from racing.gameplay.series import Series, choose_map, cycle_length
 from racing.net.session import ClientSession, HostSession
 from racing.render.track_surface import render_track_map
 from racing.scenes.base import Scene
@@ -56,8 +56,8 @@ class Game:
     def cycle_network(self) -> None:
         self.network_mode = {"off": "host", "host": "join", "join": "off"}[self.network_mode]
 
-    def cycle_series(self) -> None:
-        self.series_best_of = {1: 3, 3: 5, 5: 1}[self.series_best_of]
+    def cycle_series(self, step: int = 1) -> None:
+        self.series_best_of = cycle_length(self.series_best_of, step)
 
     def start_series(self, best_of: int) -> None:
         self.series = Series(best_of=best_of)

@@ -48,6 +48,12 @@ class Series:
         return [(label, self.wins.get(label, 0)) for label in labels]
 
 
+def cycle_length(current: int, step: int = 1) -> int:
+    """Next series length in the single/best-of-3/best-of-5 cycle."""
+    index = SERIES_LENGTHS.index(current) if current in SERIES_LENGTHS else 0
+    return SERIES_LENGTHS[(index + step) % len(SERIES_LENGTHS)]
+
+
 def choose_map(names: Sequence[str], last: str | None, rng: random.Random) -> int:
     """Index of the next map: random, but not the one just played."""
     if not names:

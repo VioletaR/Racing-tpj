@@ -37,6 +37,8 @@ class SetupScene:
 
     @property
     def _row_count(self) -> int:
+        if self._networked:
+            return FIRST_PLAYER_ROW + 1  # only the local player's row is drawn
         return FIRST_PLAYER_ROW + self._game.lineup.max_players
 
     @property
@@ -86,7 +88,7 @@ class SetupScene:
             if self._series_mode
             else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
         )
-        series_text = "SINGLE RACE" if self._networked else SERIES_LABELS[self._game.series_best_of]
+        series_text = SERIES_LABELS[self._game.series_best_of]
         self._draw_choice_row(surface, SERIES_ROW, "SERIES", series_text, 205)
         self._draw_choice_row(
             surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 260
@@ -195,7 +197,7 @@ class SetupScene:
         if self._selection == NETWORK_ROW:
             self._game.cycle_network()
         elif self._selection == SERIES_ROW:
-            self._game.cycle_series()
+            self._game.cycle_series(step)
         elif self._selection == TRACK_ROW and not self._series_mode:
             self._game.select_track(self._game.track_index + step)
 
