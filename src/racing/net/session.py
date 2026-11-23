@@ -17,6 +17,7 @@ from typing import Any
 from racing.config.tuning import RaceRules
 from racing.core.intent import Intent
 from racing.gameplay.race import RaceEntry
+from racing.gameplay.series import Series
 from racing.net import protocol
 
 SNAPSHOT_PERIOD = 1 / 20  # 20 snapshots/s while the host simulates at 60 Hz
@@ -102,7 +103,11 @@ class HostSession:
         return {player.car_id: player.intent for player in self.players}
 
     def announce_start(
-        self, track_name: str, entries: Sequence[RaceEntry], rules: RaceRules
+        self,
+        track_name: str,
+        entries: Sequence[RaceEntry],
+        rules: RaceRules,
+        series: Series | None = None,
     ) -> None:
         self.started = True
         body = {
@@ -115,6 +120,13 @@ class HostSession:
                 "respawn_delay": rules.respawn_delay,
                 "offscreen_grace": rules.offscreen_grace,
                 "finish_freeze": rules.finish_freeze,
+            },
+            "series": None
+            if series is None
+            else {
+                "best_of": series.best_of,
+                "rounds": series.rounds,
+                "wins": dict(series.wins),
             },
         }
         for player in self.players:
@@ -206,6 +218,7 @@ class ClientSession:
         self.started = False
         self.start_payload: dict[str, Any] | None = None
         self.snapshot: dict[str, Any] | None = None
+        self.starts = 0  # how many races this client has been told to build
         self.rejected = ""
         self.rtt = 0.0
         self._seq = 0
@@ -245,6 +258,7 @@ class ClientSession:
                     self.car_id = car_id
             elif kind == protocol.START:
                 self.start_payload = body
+                self.starts += 1
                 self.started = True
             elif kind == protocol.SNAPSHOT:
                 self.snapshot = body
@@ -254,6 +268,11 @@ class ClientSession:
                     self.rtt = max(0.0, time.monotonic() - float(stamp))
             elif kind == protocol.REJECT:
                 self.rejected = str(body.get("reason", "rejected"))
+
+    def take_start(self) -> dict[str, Any] | None:
+        """Claim the pending START payload; the caller becomes responsible for it."""
+        payload, self.start_payload = self.start_payload, None
+        return payload
 
     def keepalive(self, dt: float) -> None:
         """Resend joins and pings so a lost datagram does not stall the session."""

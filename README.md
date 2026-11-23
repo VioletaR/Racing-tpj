@@ -76,8 +76,11 @@ by itself (`UP`/`DOWN`, then `ENTER`), with `M` to type a host address if the ne
 broadcast. The host presses `ENTER` to start.
 
 The host simulates the race and publishes snapshots 20 times a second; each client sends its input
-30 times a second and draws the host's state. The host is P1 and up to three clients join as P2-P4,
-on whatever map the host selected. Announcements ride on UDP port 7778, the game session on 7777;
+30 times a second and draws the host's state. The host is P1 and up to three clients join as P2-P4.
+The host owns the match settings: the map, a single race or a best-of-3/5 series, and `C` still
+edits its own keys (every client edits its own on its machine). In a race the host can press `R` to
+restart the round and both sides line up again; on the results screen `ENTER` starts the next series
+round on a new random map and `R` starts a new match, with clients following automatically. Announcements ride on UDP port 7778, the game session on 7777;
 both machines must be on the same network and the host's firewall must allow incoming connections
 for Python. The wire format, sequencing, stale-data policy, discovery and validation rules live in
 `src/racing/net/` and are documented in `GUIDELINES.md` §10.

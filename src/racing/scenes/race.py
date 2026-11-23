@@ -26,6 +26,7 @@ from racing.core.events import (
 from racing.core.intent import Intent
 from racing.entities.brain import Brain
 from racing.gameplay.race import RACING, Race, RaceEntry
+from racing.net.match import host_race, read_start
 from racing.net.session import ClientSession, HostSession
 from racing.render.effects import Effects
 from racing.render.hud import Hud
@@ -48,10 +49,12 @@ class RaceScene:
         session: HostSession | ClientSession | None = None,
     ) -> None:
         self._game = game
-        self._session = session
         self._race = race or self._build_race()
+        self._session = session if session is not None else game.net_session
         self._rules = self._race.rules
         self._bus = self._race.bus
+        self._entries = list(self._race.entries)
+        self._track = self._race.track
         self._renderer = Renderer(self._race, game.track_surface)
         self._hud = Hud()
         self._effects = Effects()
@@ -92,13 +95,26 @@ class RaceScene:
             return {0: KeyboardBrain(scheme)}
         return {int(self._session.car_id or 0): KeyboardBrain(scheme)}
 
+    @property
+    def _is_host(self) -> bool:
+        return isinstance(self._session, HostSession)
+
+    @property
+    def _is_client(self) -> bool:
+        return isinstance(self._session, ClientSession)
+
     def handle_event(self, event: pygame.event.Event) -> None:
         command = event_command(event, MENU)
         if command is Command.QUIT:
             self._leave()
             return
-        if self._session is not None:
-            return  # a network race is not paused or restarted locally
+        if self._is_host:
+            # the host owns the race: R restarts it and the clients follow the START
+            if command is Command.RESTART and not self._race.is_over:
+                self._restart_race()
+            return
+        if self._is_client:
+            return  # clients follow the host; ESC is the only local command
         if command is Command.PAUSE:
             self._paused = not self._paused
         elif command is Command.RESTART:
@@ -112,7 +128,7 @@ class RaceScene:
             intents.update(self._session.poll_inputs())
             self._race.update(dt, intents)
             self._session.broadcast(self._race.snapshot(), dt)
-        elif isinstance(self._session, ClientSession):
+        elif self._is_client:
             if not self._update_client(dt, next(iter(intents.values()), None)):
                 return
         else:
@@ -135,6 +151,11 @@ class RaceScene:
         assert isinstance(client, ClientSession)
         client.keepalive(dt)
         client.poll()
+        payload = client.take_start()
+        if payload is not None:
+            race = read_start(self._game, payload)
+            if race is not None:
+                self._reset_match(race)
         if client.snapshot is not None:
             self._race.apply_snapshot(client.snapshot, dt)
         if intent is not None:
@@ -169,31 +190,54 @@ class RaceScene:
             )
 
     def _hud_note(self) -> str | None:
-        if isinstance(self._session, HostSession):
-            return f"NETWORK  {len(self._session.players) + 1} PLAYERS"
-        if isinstance(self._session, ClientSession):
-            return f"NETWORK  PING {self._session.rtt * 1000:.0f} ms"
+        if self._is_host:
+            host = self._session
+            assert isinstance(host, HostSession)
+            note = f"NETWORK  {len(host.players) + 1} PLAYERS"
+            series = self._game.series
+            return f"{note}   BEST OF {series.best_of}" if series is not None else note
+        if self._is_client:
+            client = self._session
+            assert isinstance(client, ClientSession)
+            return f"NETWORK  PING {client.rtt * 1000:.0f} ms"
         series = self._game.series
         if series is None:
             return None
         return f"BEST OF {series.best_of}   ROUND {series.rounds + 1}"
 
+    def _restart_race(self) -> None:
+        race = host_race(self._game, self._track, list(self._entries), self._rules)
+        self._reset_match(race)
+
+    def _reset_match(self, race: Race) -> None:
+        """Adopt a freshly built race (host restart or client START)."""
+        self._race = race
+        self._rules = race.rules
+        self._bus = race.bus
+        self._entries = list(race.entries)
+        self._track = race.track
+        self._renderer = Renderer(race, self._game.track_surface)
+        self._effects = Effects()
+        self._messages = []
+        self._finish_timer = 0.0
+        self._awaiting_start = True
+        self._recorded = False
+        self._lost_for = 0.0
+        if self._is_client:
+            client = self._session
+            assert isinstance(client, ClientSession)
+            client.snapshot = None
+
     def _to_results(self) -> None:
-        self._close_session()
         from racing.scenes.results import ResultsScene
 
         self._game.change_scene(ResultsScene(self._game, self._race))
 
     def _leave(self) -> None:
-        self._close_session()
+        self._game.close_network()
         from racing.scenes.setup import SetupScene
 
         self._game.change_scene(SetupScene(self._game))
-
-    def _close_session(self) -> None:
-        if self._session is not None:
-            self._session.close()
-            self._session = None
 
     def _consume_events(self) -> None:
         for event in self._bus.drain():

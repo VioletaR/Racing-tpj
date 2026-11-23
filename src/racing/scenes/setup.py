@@ -93,6 +93,7 @@ class SetupScene:
         )
 
         if self._networked:
+            self._draw_player_row(surface, self._local_slot, 320)
             self._draw_network_note(surface)
         else:
             for index in range(self._game.lineup.max_players):
@@ -115,7 +116,12 @@ class SetupScene:
 
     @property
     def _series_mode(self) -> bool:
-        return self._game.series_best_of > 1 and not self._networked
+        return self._game.series_best_of > 1
+
+    @property
+    def _local_slot(self) -> int:
+        active = self._game.lineup.enabled_indices()
+        return active[0] if active else 0
 
     def _draw_choice_row(
         self,
@@ -126,13 +132,12 @@ class SetupScene:
         y: int,
         note: str | None = None,
     ) -> None:
-        disabled = title == "SERIES" and self._networked
         selected = self._selection == row
         self._draw_highlight(surface, y, selected)
-        colour = OFF if disabled else (ACCENT if selected else MUTED)
+        colour = ACCENT if selected else MUTED
         label = self._label.render(title, True, colour)
         surface.blit(label, (300, y))
-        rendered = self._value.render(value, True, OFF if disabled else TEXT)
+        rendered = self._value.render(value, True, TEXT)
         surface.blit(rendered, (520, y + 2))
         if note is not None:
             counter = self._small.render(note, True, MUTED)
@@ -141,23 +146,23 @@ class SetupScene:
     def _draw_network_note(self, surface: pygame.Surface) -> None:
         draw_centered(
             surface,
-            "NETWORK RACE",
-            self._small,
-            330,
-            ACCENT,
+            "NETWORK RACE — you are P1, C changes your keys",
+            self._value,
+            385,
+            TEXT,
         )
         draw_centered(
             surface,
-            "you are P1 — the other players join as P2-P4",
-            self._value,
-            370,
-            TEXT,
+            "the other machines join as P2-P4 with their own controls",
+            self._small,
+            425,
+            MUTED,
         )
         draw_centered(
             surface,
             "client machines: SETUP / NETWORK / JOIN",
             self._small,
-            415,
+            460,
             MUTED,
         )
 
@@ -189,17 +194,21 @@ class SetupScene:
     def _adjust(self, step: int) -> None:
         if self._selection == NETWORK_ROW:
             self._game.cycle_network()
-        elif self._selection == SERIES_ROW and not self._networked:
+        elif self._selection == SERIES_ROW:
             self._game.cycle_series()
         elif self._selection == TRACK_ROW and not self._series_mode:
             self._game.select_track(self._game.track_index + step)
 
     def _open_controls(self) -> None:
-        if self._networked or self._selection < FIRST_PLAYER_ROW:
+        if self._networked:
+            slot = self._local_slot
+        elif self._selection >= FIRST_PLAYER_ROW:
+            slot = self._selection - FIRST_PLAYER_ROW
+        else:
             return
         from racing.scenes.controls import ControlsScene
 
-        self._game.change_scene(ControlsScene(self._game, self._selection - FIRST_PLAYER_ROW))
+        self._game.change_scene(ControlsScene(self._game, slot))
 
     def _toggle_player(self) -> None:
         if self._networked or self._selection < FIRST_PLAYER_ROW:

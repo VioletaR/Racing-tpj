@@ -2,23 +2,23 @@
 
 The host announces itself on the discovery port; clients list what they hear
 and pick a game, with manual address entry kept as a fallback for networks that
-block broadcast (some phone hotspots do).
+block broadcast (some phone hotspots do). The session lives on the game object
+so the race and results screens can keep using it for restarts and series.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import socket
 from typing import TYPE_CHECKING
 
 import pygame
 
 from racing.config import settings
-from racing.config.tuning import CarTuning, RaceRules
-from racing.core.events import EventBus
-from racing.gameplay.race import Race, RaceEntry
+from racing.config.tuning import RaceRules
+from racing.gameplay.race import RaceEntry
 from racing.net.address import local_address
 from racing.net.discovery import DiscoveryClient, HostBeacon, ServerInfo
+from racing.net.match import host_race, read_start
 from racing.net.protocol import MAX_CLIENTS
 from racing.net.session import ClientSession, HostSession
 from racing.scenes.base import draw_centered
@@ -46,40 +46,40 @@ class LobbyScene:
         self._manual = False
         self._selected = 0
         self._servers: list[ServerInfo] = []
-        self._session: HostSession | ClientSession | None = None
         self._beacon: HostBeacon | None = None
         self._discovery: DiscoveryClient | None = None
         self._host_address = local_address()
         if mode == "host":
             chosen = port if port is not None else settings.NETWORK_PORT
             try:
-                self._session = HostSession(chosen)
+                game.net_session = HostSession(chosen)
             except OSError:
                 self._error = f"port {chosen} is busy — is another game hosting?"
+            host = game.net_session
+            if isinstance(host, HostSession):
+                self._beacon = HostBeacon(
+                    host.port, socket.gethostname() or "HOST", MAX_CLIENTS + 1
+                )
         else:
             try:
                 self._discovery = DiscoveryClient()
             except OSError:
                 self._error = "automatic discovery is unavailable — press M to type the address"
-        if isinstance(self._session, HostSession):
-            self._beacon = HostBeacon(
-                self._session.port, socket.gethostname() or "HOST", MAX_CLIENTS + 1
-            )
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
         if event.key == pygame.K_ESCAPE:
-            if self._mode == "join" and self._manual and self._session is None:
+            if self._mode == "join" and self._manual and self._client is None:
                 self._manual = False
                 return
             self._leave()
             return
-        if isinstance(self._session, HostSession):
+        if isinstance(self._game.net_session, HostSession):
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 self._start_host_race()
             return
-        if self._session is not None:
+        if self._client is not None:
             return  # connected: waiting for the host to start
         if self._manual:
             self._edit_address(event)
@@ -95,27 +95,27 @@ class LobbyScene:
             self._connect_selected()
 
     def update(self, dt: float) -> None:
-        if isinstance(self._session, HostSession):
+        host = self._game.net_session
+        if isinstance(host, HostSession):
             if self._beacon is not None:
-                self._beacon.update(dt, len(self._session.players) + 1)
-            self._session.poll_lobby()
+                self._beacon.update(dt, len(host.players) + 1)
+            host.poll_lobby()
             return
-        if self._session is None:
+        client = self._client
+        if client is None:
             self._refresh_servers()
             return
-        client = self._session
         client.poll()
         client.keepalive(dt)
-        if client.rejected:
+        payload = client.take_start()
+        if payload is not None:
+            self._start_client_race(payload)
+        elif client.rejected:
             self._error = client.rejected
-            client.close()
-            self._session = None
+            self._game.close_network()
         elif client.timed_out:
             self._error = "no answer from the host"
-            client.close()
-            self._session = None
-        elif client.started and client.start_payload is not None:
-            self._start_client_race(client)
+            self._game.close_network()
 
     def draw(self, surface: pygame.Surface) -> None:
         surface.fill(settings.BACKGROUND)
@@ -129,19 +129,26 @@ class LobbyScene:
             draw_centered(surface, self._error, self._row, 560, ERROR)
         draw_centered(surface, "ESC back", self._small, surface.get_height() - 60, MUTED)
 
+    @property
+    def _client(self) -> ClientSession | None:
+        session = self._game.net_session
+        return session if isinstance(session, ClientSession) else None
+
     def _draw_host(self, surface: pygame.Surface) -> None:
-        if self._session is None:
+        host = self._game.net_session
+        if not isinstance(host, HostSession):
             return
         address = self._host_address or "your machine's IP"
         draw_centered(surface, f"SHARE THIS ADDRESS   {address}", self._body, 150, ACCENT)
-        draw_centered(surface, f"UDP PORT {self._session.port}", self._small, 190, MUTED)
-        joined = len(self._session.players)
-        draw_centered(surface, f"PLAYERS  {joined + 1}/{MAX_CLIENTS + 1}", self._body, 240, MUTED)
+        draw_centered(surface, f"UDP PORT {host.port}", self._small, 190, MUTED)
+        draw_centered(
+            surface, f"PLAYERS  {len(host.players) + 1}/{MAX_CLIENTS + 1}", self._body, 240, MUTED
+        )
         self._draw_player_line(surface, "P1   HOST", 290, TEXT)
-        for order, player in enumerate(self._session.players, start=2):
-            host, port = player.address
+        for order, player in enumerate(host.players, start=2):
+            where, port = player.address
             self._draw_player_line(
-                surface, f"P{order}   {host}:{port}", 290 + (order - 1) * 40, TEXT
+                surface, f"P{order}   {where}:{port}", 290 + (order - 1) * 40, TEXT
             )
         draw_centered(
             surface,
@@ -153,13 +160,12 @@ class LobbyScene:
         draw_centered(surface, "ENTER start the race", self._row, 525, TEXT)
 
     def _draw_client(self, surface: pygame.Surface) -> None:
-        if self._session is not None:
-            if not self._session.connected:
+        client = self._client
+        if client is not None:
+            if not client.connected:
                 draw_centered(surface, "CONNECTING...", self._row, 300, ACCENT)
             else:
-                draw_centered(
-                    surface, f"CONNECTED AS P{self._session.car_id + 1}", self._row, 280, ACCENT
-                )
+                draw_centered(surface, f"CONNECTED AS P{client.car_id + 1}", self._row, 280, ACCENT)
                 draw_centered(surface, "waiting for the host to start", self._body, 340, MUTED)
             return
         if self._manual:
@@ -170,13 +176,7 @@ class LobbyScene:
             draw_centered(surface, "type the host IP, ENTER to connect", self._small, 330, MUTED)
             return
         if not self._servers:
-            draw_centered(
-                surface,
-                "searching the local network...",
-                self._body,
-                260,
-                MUTED,
-            )
+            draw_centered(surface, "searching the local network...", self._body, 260, MUTED)
             draw_centered(surface, "M  type the host address manually", self._row, 330, MUTED)
             return
         for index, server in enumerate(self._servers[:6]):
@@ -233,49 +233,31 @@ class LobbyScene:
 
     def _connect(self, host: str, port: int) -> None:
         try:
-            self._session = ClientSession(host or "127.0.0.1", port)
+            self._game.net_session = ClientSession(host or "127.0.0.1", port)
         except OSError as exc:
             self._error = f"could not connect: {exc}"
 
     def _start_host_race(self) -> None:
-        session = self._session
-        if not isinstance(session, HostSession):
+        host = self._game.net_session
+        if not isinstance(host, HostSession):
             return
-        entries = self._host_entries(len(session.players))
-        race = self._build_race(self._game.track, entries, RaceRules())
-        if race is None:
-            return
-        race.networked = True
-        session.announce_start(race.track.name, entries, race.rules)
-        self._close_network()
+        entries = self._host_entries(len(host.players))
+        race = host_race(self._game, self._game.track, entries, RaceRules())
+        self._close_beacon()
         from racing.scenes.race import RaceScene
 
-        self._game.change_scene(RaceScene(self._game, race=race, session=session))
+        self._game.change_scene(RaceScene(self._game, race=race))
 
-    def _start_client_race(self, client: ClientSession) -> None:
-        payload = client.start_payload or {}
-        track_name = payload.get("track")
-        track = next((item for item in self._game.tracks if item.name == track_name), None)
-        if track is None:
-            self._error = f"the host is playing {track_name!r}, which is not installed here"
-            client.close()
-            self._session = None
-            return
-        self._game.select_track(self._game.tracks.index(track))
-        entries = _read_entries(payload)
-        if not entries:
-            self._error = "the host sent a malformed start message"
-            client.close()
-            self._session = None
-            return
-        race = self._build_race(track, entries, _read_rules(payload))
+    def _start_client_race(self, payload: dict[str, object]) -> None:
+        race = read_start(self._game, payload)
         if race is None:
+            self._error = "the host announced a map that is not installed here"
+            self._game.close_network()
             return
-        race.networked = True
-        self._close_network()
+        self._close_discovery()
         from racing.scenes.race import RaceScene
 
-        self._game.change_scene(RaceScene(self._game, race=race, session=client))
+        self._game.change_scene(RaceScene(self._game, race=race))
 
     def _host_entries(self, client_count: int) -> list[RaceEntry]:
         entries = [RaceEntry(label="P1", palette=PALETTES[0])]
@@ -283,61 +265,20 @@ class LobbyScene:
             entries.append(RaceEntry(label=f"P{order + 2}", palette=PALETTES[(order + 1) % 4]))
         return entries
 
-    def _build_race(self, track: object, entries: list[RaceEntry], rules: RaceRules) -> Race | None:
-        try:
-            return Race(
-                track,  # type: ignore[arg-type]
-                rules,
-                CarTuning(),
-                EventBus(),
-                self._game.screen.get_width(),
-                self._game.screen.get_height(),
-                entries,
-            )
-        except ValueError as exc:
-            self._error = str(exc)
-            return None
-
-    def _close_network(self) -> None:
+    def _close_beacon(self) -> None:
         if self._beacon is not None:
             self._beacon.close()
             self._beacon = None
+
+    def _close_discovery(self) -> None:
         if self._discovery is not None:
             self._discovery.close()
             self._discovery = None
 
     def _leave(self) -> None:
-        if self._session is not None:
-            self._session.close()
-            self._session = None
-        self._close_network()
+        self._game.close_network()
+        self._close_beacon()
+        self._close_discovery()
         from racing.scenes.setup import SetupScene
 
         self._game.change_scene(SetupScene(self._game))
-
-
-def _read_entries(payload: dict[str, object]) -> list[RaceEntry]:
-    raw = payload.get("entries")
-    if not isinstance(raw, list) or not raw:
-        return []
-    entries: list[RaceEntry] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            return []
-        label = item.get("label")
-        palette = item.get("palette")
-        if not isinstance(label, str) or not isinstance(palette, str):
-            return []
-        entries.append(RaceEntry(label=label[:8], palette=palette[:12]))
-    return entries
-
-
-def _read_rules(payload: dict[str, object]) -> RaceRules:
-    raw = payload.get("rules")
-    allowed = {field.name for field in dataclasses.fields(RaceRules)}
-    values: dict[str, object] = {}
-    if isinstance(raw, dict):
-        for key, value in raw.items():
-            if key in allowed and isinstance(value, int | float) and not isinstance(value, bool):
-                values[key] = value
-    return RaceRules(**values)  # type: ignore[arg-type]

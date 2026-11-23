@@ -9,6 +9,7 @@ import pygame
 from racing.config import settings
 from racing.controls.lineup import load_lineup, save_lineup
 from racing.gameplay.series import Series, choose_map
+from racing.net.session import ClientSession, HostSession
 from racing.render.track_surface import render_track_map
 from racing.scenes.base import Scene
 from racing.scenes.title import TitleScene
@@ -33,6 +34,7 @@ class Game:
         self.series: Series | None = None
         self.series_best_of = 1
         self.network_mode = "off"  # off | host | join
+        self.net_session: HostSession | ClientSession | None = None
         self._rng = random.Random()
         self._surface: pygame.Surface | None = None
         self._surface_index = -1
@@ -71,6 +73,11 @@ class Game:
         index = choose_map([track.name for track in self.tracks], self.series.last_map, self._rng)
         self.select_track(index)
         self.series.last_map = self.track.name
+
+    def close_network(self) -> None:
+        if self.net_session is not None:
+            self.net_session.close()
+            self.net_session = None
 
     def save_lineup(self) -> None:
         save_lineup(self.lineup, settings.controls_path())

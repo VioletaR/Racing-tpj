@@ -363,6 +363,10 @@ simulation, clients propose inputs, and every process renders the same state.
 - **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, at most `MAX_DATAGRAMS_PER_FRAME` datagrams
   parsed per frame, and every send wrapped so a vanished peer cannot raise into the loop
   [D8 §Network I/O].
+- **G-N8 (MUST)** The host owns the match: map choice, series length, restarts and the next round.
+  A START message is also the restart announcement — clients adopt whichever race it describes,
+  wherever they are (lobby, race or results), so a restart or a new series round needs no extra
+  message type. Clients never decide a round's map; they receive it.
 - **G-N7 (SHOULD)** Discovery: a host announces once a second on `DISCOVERY_PORT` (7778) to the
   broadcast address and to loopback (so two instances on one machine see each other); a client lists
   games it has heard from within `SERVER_TTL` and forgets the rest. The announcement carries the game
