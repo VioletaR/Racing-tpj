@@ -70,18 +70,19 @@ starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
 
 ## Multiplayer (LAN)
 
-Setup has a `NETWORK` row. Choose `HOST` on one machine, `JOIN` on the others (they type the host's
-IP address in the lobby), then press `ENTER` on the host. The host simulates the race and publishes
-snapshots 20 times a second; each client sends its input 30 times a second and draws the host's
-state. The host is P1 and up to three clients join as P2-P4, on whatever map the host selected.
+Setup has a `NETWORK` row. A host chooses `HOST`; its lobby announces the game on the local network
+and shows the address to share. Clients choose `JOIN` and pick the game from the list that appears
+by itself (`UP`/`DOWN`, then `ENTER`), with `M` to type a host address if the network blocks
+broadcast. The host presses `ENTER` to start.
 
-The host lobby shows the address to give the other machines (`SHARE THIS ADDRESS 192.168.1.23`) and the
-UDP port (7777 by default); clients type just that IP address. Both machines must be on the same
-network, and the host's firewall must allow incoming connections for Python — macOS asks the first
-time you host. The wire format, sequencing, stale-data policy and validation rules live in
+The host simulates the race and publishes snapshots 20 times a second; each client sends its input
+30 times a second and draws the host's state. The host is P1 and up to three clients join as P2-P4,
+on whatever map the host selected. Announcements ride on UDP port 7778, the game session on 7777;
+both machines must be on the same network and the host's firewall must allow incoming connections
+for Python. The wire format, sequencing, stale-data policy, discovery and validation rules live in
 `src/racing/net/` and are documented in `GUIDELINES.md` §10.
 
-![Host lobby](docs/lobby.png)
+![Finding a game](docs/discovery.png)
 
 ![Multiplayer client](docs/net.png)
 

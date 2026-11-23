@@ -28,8 +28,9 @@ SNAPSHOT = "snapshot"
 PING = "ping"
 PONG = "pong"
 REJECT = "reject"
+ANNOUNCE = "announce"
 
-_KINDS = (HELLO, WELCOME, START, INPUT, SNAPSHOT, PING, PONG, REJECT)
+_KINDS = (HELLO, WELCOME, START, INPUT, SNAPSHOT, PING, PONG, REJECT, ANNOUNCE)
 _CODES = {kind: index for index, kind in enumerate(_KINDS)}
 _HEADER = struct.Struct("!BB")
 
@@ -95,3 +96,22 @@ def read_input(body: dict[str, Any]) -> tuple[int, Intent]:
         steer=clamped(number(body, "steer")),
     )
     return sequence, intent
+
+
+def read_announce(body: dict[str, Any]) -> tuple[str, int, int, int]:
+    """Name, game port, players and capacity from a discovery ANNOUNCE.
+
+    The sender's address comes from the datagram itself, never from the body:
+    a host cannot claim to be at somebody else's IP.
+    """
+    name = body.get("name")
+    if not isinstance(name, str) or not 0 < len(name) <= 32:
+        raise ProtocolError("announce name is not a short string")
+    port = body.get("port")
+    if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+        raise ProtocolError("announce port is out of range")
+    players = count(body, "players", 8)
+    capacity = count(body, "capacity", 8)
+    if capacity < 1:
+        raise ProtocolError("announce capacity is zero")
+    return name, port, players, capacity

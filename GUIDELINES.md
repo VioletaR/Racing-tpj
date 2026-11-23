@@ -93,7 +93,8 @@ src/racing/
   controls/          commands.py (commands + schemes), lineup.py (players, per-key bindings,
                      persistence), keyboard.py
   net/               protocol.py (versioned wire contract), session.py (host authority, client
-                     proposals, snapshots) — the only place that touches sockets
+                     proposals, snapshots), discovery.py (LAN announce/listen), address.py —
+                     the only place that touches sockets
   render/            renderer.py, track_surface.py (baked map), sprites.py (atlas), hud.py,
                      effects.py (skid marks + smoke)
 tests/               mirrors the packages; helpers.py builds synthetic tracks
@@ -362,6 +363,12 @@ simulation, clients propose inputs, and every process renders the same state.
 - **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, at most `MAX_DATAGRAMS_PER_FRAME` datagrams
   parsed per frame, and every send wrapped so a vanished peer cannot raise into the loop
   [D8 §Network I/O].
+- **G-N7 (SHOULD)** Discovery: a host announces once a second on `DISCOVERY_PORT` (7778) to the
+  broadcast address and to loopback (so two instances on one machine see each other); a client lists
+  games it has heard from within `SERVER_TTL` and forgets the rest. The announcement carries the game
+  port and a seat count, but the sender's address is taken from the datagram, never from the body.
+  Manual address entry stays as the fallback for networks that block broadcast — phone hotspots
+  often do.
 - **G-N6 (MAY)** No prediction yet: the client's own car is subject to the snapshot delay
   (≈ RTT/2 + snapshot interval). Prediction and reconciliation [D8 §Prediction and reconciliation]
   are the next step if that delay is felt; the rules layer already settles from authoritative state,
