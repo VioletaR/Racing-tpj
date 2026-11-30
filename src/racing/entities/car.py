@@ -49,6 +49,8 @@ class Car:
     speed_factor: float = 1.0  # power-ups: >1 boosted, <1 stuck
     boost_timer: float = 0.0
     slow_timer: float = 0.0
+    shield_timer: float = 0.0
+    ghost_timer: float = 0.0
     _fsm: FiniteStateMachine = field(init=False, repr=False)
 
     def __post_init__(self) -> None:

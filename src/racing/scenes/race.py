@@ -13,6 +13,9 @@ from typing import TYPE_CHECKING
 
 import pygame
 
+from racing.ai.driver import NeuralDriver
+from racing.ai.network import Network
+from racing.ai.track_field import RoadField
 from racing.config.tuning import CarTuning, RaceRules
 from racing.controls.commands import MENU, Command, event_command
 from racing.controls.keyboard import KeyboardBrain
@@ -24,9 +27,11 @@ from racing.core.events import (
     LapCompleted,
     PowerUpCollected,
     RaceFinished,
+    ShieldBlocked,
 )
 from racing.core.intent import Intent
 from racing.entities.brain import Brain
+from racing.entities.brain import Brain as DriverBrain
 from racing.entities.car import RESPAWNING
 from racing.gameplay.race import RACING, Race, RaceEntry
 from racing.net.match import host_race, read_series, read_start, series_payload
@@ -41,6 +46,41 @@ if TYPE_CHECKING:
 
 MESSAGE_TTL = 2.2
 PALETTES = ("blue", "green", "orange", "white")
+BOT_PREFIX = "BOT"
+
+
+def build_local_entries(game: Game) -> list[RaceEntry]:
+    """Player slots plus however many trained bots fit on the grid."""
+    active = game.lineup.enabled_indices()
+    entries = [
+        RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
+        for order, slot in enumerate(active)
+    ]
+    trained = game.newest_network()
+    if trained is None:
+        return entries
+    room = len(game.track.spawns) - len(entries)
+    for index in range(min(game.bots, max(0, room))):
+        entries.append(
+            RaceEntry(
+                label=f"{BOT_PREFIX}{index + 1}",
+                palette=PALETTES[(len(active) + index) % len(PALETTES)],
+            )
+        )
+    return entries
+
+
+def bot_brains(race: Race, genome: list[float], layers: tuple[int, ...]) -> dict[int, NeuralDriver]:
+    """One trained network driving every car labelled BOT."""
+    field = RoadField(race.track)
+    network = Network(genome, layers)
+    return {
+        car.car_id: NeuralDriver(network, car, race.track, field, race.powerups)
+        for car in race.cars
+        if car.label.startswith(BOT_PREFIX)
+    }
+
+
 LOST_GRACE = 2.5  # seconds of silence before a client gives up on the host
 
 
@@ -71,11 +111,7 @@ class RaceScene:
         self._last_states: dict[int, str] = {car.car_id: car.state for car in self._race.cars}
 
     def _build_race(self) -> Race:
-        active = self._game.lineup.enabled_indices()
-        entries = [
-            RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
-            for order, slot in enumerate(active)
-        ]
+        entries = build_local_entries(self._game)
         race = Race(
             self._game.track,
             RaceRules(),
@@ -93,13 +129,21 @@ class RaceScene:
         slot = active[0] if active else 0
         scheme = self._game.lineup.slots[slot].scheme
         if self._session is None:
-            return {
+            brains: dict[int, DriverBrain] = {
                 order: KeyboardBrain(self._game.lineup.slots[active[order]].scheme)
                 for order in range(len(active))
             }
-        if self._session.is_host:
-            return {0: KeyboardBrain(scheme)}
-        return {int(self._session.car_id or 0): KeyboardBrain(scheme)}
+        elif self._session.is_host:
+            brains = {0: KeyboardBrain(scheme)}
+        else:
+            brains = {int(self._session.car_id or 0): KeyboardBrain(scheme)}
+        trained = self._game.newest_network()
+        if trained is not None:
+            genome, layers = trained
+            bots = bot_brains(self._race, genome, layers)
+            for car_id, driver in bots.items():
+                brains.setdefault(car_id, driver)
+        return brains
 
     @property
     def _is_host(self) -> bool:
@@ -282,6 +326,8 @@ class RaceScene:
                 self._notify(f"{car.label}  {what}")
             elif isinstance(event, PowerUpCollected):
                 self._notify(f"{self._label(event.car_id)}  {event.kind.upper()}")
+            elif isinstance(event, ShieldBlocked):
+                self._notify(f"{self._label(event.car_id)}  SHIELD BLOCKED")
             elif isinstance(event, CarBombed):
                 self._notify(f"{self._label(event.car_id)}  BOMBED")
             elif isinstance(event, CarEliminated):

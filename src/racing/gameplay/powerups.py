@@ -29,6 +29,9 @@ class PowerUpKind(StrEnum):
     STICKY = "sticky"  # a puddle left behind for the others
     LIFE = "life"
     BOMB = "bomb"
+    SHIELD = "shield"  # absorb the next crash
+    GHOST = "ghost"  # pass through cars and blocks
+    LIGHTNING = "lightning"  # everyone else is stuck for a moment
 
 
 ZONE_CYCLE: tuple[PowerUpKind, ...] = (
@@ -37,6 +40,9 @@ ZONE_CYCLE: tuple[PowerUpKind, ...] = (
     PowerUpKind.GLOBAL,
     PowerUpKind.LIFE,
     PowerUpKind.BOMB,
+    PowerUpKind.SHIELD,
+    PowerUpKind.GHOST,
+    PowerUpKind.LIGHTNING,
 )
 
 
@@ -90,6 +96,8 @@ class PowerUps:
         for car in race.cars:
             car.boost_timer = max(0.0, car.boost_timer - dt)
             car.slow_timer = max(0.0, car.slow_timer - dt)
+            car.shield_timer = max(0.0, car.shield_timer - dt)
+            car.ghost_timer = max(0.0, car.ghost_timer - dt)
         self._collect(race)
         self._apply_puddles(race)
         self._apply_factors(race)
@@ -128,13 +136,21 @@ class PowerUps:
             car.lives = min(self.tuning.life_cap, car.lives + 1)
         elif kind is PowerUpKind.BOMB:
             self._bomb(car, race)
+        elif kind is PowerUpKind.SHIELD:
+            car.shield_timer = self.tuning.shield_duration
+        elif kind is PowerUpKind.GHOST:
+            car.ghost_timer = self.tuning.ghost_duration
+        elif kind is PowerUpKind.LIGHTNING:
+            for other in race.cars:
+                if other.car_id != car.car_id and other.is_driving:
+                    other.slow_timer = max(other.slow_timer, self.tuning.lightning_duration)
 
     def _bomb(self, car: Any, race: Any) -> None:
         victims = [other for other in race.cars if other.car_id != car.car_id and other.is_driving]
         if not victims:
             return
         victim = self.rng.choice(victims)
-        race.force_crash(victim, BOMB_REASON)
+        race.force_crash(victim, BOMB_REASON, by=car.car_id)
         self.bus.publish(CarBombed(car_id=victim.car_id, by_car_id=car.car_id))
 
     def _tick_puddles(self, dt: float) -> None:
@@ -150,6 +166,8 @@ class PowerUps:
                     continue
                 if car.car_id == puddle.owner and puddle.grace > 0.0:
                     continue
+                if car.ghost_timer > 0.0:
+                    continue  # intangible: drives straight through
                 if (car.position - puddle.position).length() > self.tuning.puddle_radius:
                     continue
                 car.slow_timer = max(car.slow_timer, self.tuning.puddle_slow_stick)
@@ -191,7 +209,11 @@ class PowerUps:
         zones = data.get("zones")
         if isinstance(zones, list):
             for zone, row in zip(self.zones, zones, strict=False):
-                if isinstance(row, list) and len(row) >= 4 and isinstance(row[3], int | float):
+                if not isinstance(row, list) or len(row) < 4:
+                    continue
+                if isinstance(row[2], str) and row[2] in PowerUpKind._value2member_map_:
+                    zone.kind = PowerUpKind(row[2])
+                if isinstance(row[3], int | float):
                     zone.cooldown = float(row[3])
         puddles = data.get("puddles")
         if isinstance(puddles, list):

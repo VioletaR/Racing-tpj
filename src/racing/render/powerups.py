@@ -22,6 +22,9 @@ ZONE_COLORS: dict[PowerUpKind, tuple[int, int, int]] = {
     PowerUpKind.STICKY: (120, 220, 90),
     PowerUpKind.LIFE: (255, 110, 160),
     PowerUpKind.BOMB: (240, 90, 80),
+    PowerUpKind.SHIELD: (120, 210, 255),
+    PowerUpKind.GHOST: (170, 175, 255),
+    PowerUpKind.LIGHTNING: (255, 240, 130),
 }
 ZONE_LABELS: dict[PowerUpKind, str] = {
     PowerUpKind.SPEED: "S",
@@ -29,11 +32,16 @@ ZONE_LABELS: dict[PowerUpKind, str] = {
     PowerUpKind.STICKY: "P",
     PowerUpKind.LIFE: "+",
     PowerUpKind.BOMB: "B",
+    PowerUpKind.SHIELD: "D",
+    PowerUpKind.GHOST: "F",
+    PowerUpKind.LIGHTNING: "Z",
 }
 PUDDLE_FILL = (54, 92, 46)
 PUDDLE_RIM = (92, 150, 70)
 BOOST_GLOW = (255, 196, 84)
 SLOW_GLOW = (120, 190, 90)
+SHIELD_GLOW = (120, 210, 255)
+GHOST_GLOW = (170, 175, 255)
 
 
 class PowerUpView:
@@ -60,10 +68,14 @@ class PowerUpView:
     def draw_boost(
         self, target: pygame.Surface, view: View, center: tuple[int, int], car: object
     ) -> None:
+        if car.ghost_timer > 0.0:
+            pygame.draw.circle(target, GHOST_GLOW, center, 28, 2)
+        if car.shield_timer > 0.0:
+            pygame.draw.circle(target, SHIELD_GLOW, center, 31, 3)
         if car.boost_timer > 0.0:
-            pygame.draw.circle(target, BOOST_GLOW, center, 26, 3)
+            pygame.draw.circle(target, BOOST_GLOW, center, 25, 3)
         elif car.slow_timer > 0.0:
-            pygame.draw.circle(target, SLOW_GLOW, center, 24, 3)
+            pygame.draw.circle(target, SLOW_GLOW, center, 23, 3)
 
     def draw_air(self, target: pygame.Surface, view: View, powerups: PowerUps) -> None:
         if powerups.global_timer <= 0.0:

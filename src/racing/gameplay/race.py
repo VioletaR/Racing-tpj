@@ -21,6 +21,7 @@ from racing.core.events import (
     EventBus,
     LapCompleted,
     RaceFinished,
+    ShieldBlocked,
 )
 from racing.core.fsm import FiniteStateMachine
 from racing.core.intent import Intent
@@ -78,10 +79,12 @@ class Race:
         view_height: int,
         entries: Sequence[RaceEntry],
         camera_tuning: CameraTuning | None = None,
+        spawns: Sequence[Spawn] | None = None,
     ) -> None:
         if not entries:
             raise ValueError("a race needs at least one player")
-        if len(entries) > len(track.spawns):
+        grid = tuple(spawns) if spawns is not None else track.spawns
+        if len(entries) > len(grid):
             raise ValueError("track does not have enough spawn points")
         self.track = track
         self.rules = rules
@@ -92,7 +95,7 @@ class Race:
                 car_id=index,
                 label=entry.label,
                 palette=entry.palette,
-                spawn=track.spawn(index),
+                spawn=grid[index],
                 tuning=car_tuning,
                 lives=rules.lives,
             )
@@ -171,6 +174,8 @@ class Race:
                     car.finished_at,
                     round(car.boost_timer, 2),
                     round(car.slow_timer, 2),
+                    round(car.shield_timer, 2),
+                    round(car.ghost_timer, 2),
                 )
                 for car in self.cars
             ],
@@ -195,7 +200,7 @@ class Race:
             return
         blend = 1.0 - math.exp(-smoothing * dt)
         for car, row in zip(self.cars, rows, strict=False):
-            if not isinstance(row, tuple | list) or len(row) != 12:
+            if not isinstance(row, tuple | list) or len(row) != 14:
                 continue
             try:
                 (
@@ -211,6 +216,8 @@ class Race:
                     finished_at,
                     boost,
                     slow,
+                    shield,
+                    ghost,
                 ) = row
                 target = Vec2(float(x), float(y))
                 car.body.position = car.body.position + (target - car.body.position) * blend
@@ -223,6 +230,8 @@ class Race:
                 car.finished_at = None if finished_at is None else float(finished_at)
                 car.boost_timer = float(boost)
                 car.slow_timer = float(slow)
+                car.shield_timer = float(shield)
+                car.ghost_timer = float(ghost)
                 car.speed_factor = 1.0
                 if isinstance(state, str):
                     car.restore_state(state)
@@ -234,10 +243,10 @@ class Race:
         self._update_focus()
         self.camera.update(self.camera_focus(), self.track.width_px, self.track.height_px, dt)
 
-    def force_crash(self, car: Car, reason: str = "bomb") -> None:
+    def force_crash(self, car: Car, reason: str = "bomb", by: int | None = None) -> None:
         """Damage a car from outside the physics (a bomb), through the rules."""
         if car.is_driving:
-            self._lose_life(car, reason)
+            self._lose_life(car, reason, by)
 
     def ranking(self) -> list[int]:
         """Car ids, best first: finishers by time, then by progress along the line."""
@@ -296,7 +305,11 @@ class Race:
             for car in self.cars:
                 if not car.is_driving:
                     continue
-                contact = resolve_solid_tiles(self.track.tiles, car.body, car.tuning.radius)
+                contact = (
+                    resolve_solid_tiles(self.track.tiles, car.body, car.tuning.radius)
+                    if car.ghost_timer <= 0.0
+                    else False
+                )
                 if not self.track.is_on_road(
                     car.position, car.tuning.edge_grace, car.last_distance
                 ):
@@ -307,17 +320,19 @@ class Race:
     def _resolve_contacts(self) -> None:
         driving = [car for car in self.cars if car.is_driving]
         for first, second in combinations(driving, 2):
+            if first.ghost_timer > 0.0 or second.ghost_timer > 0.0:
+                continue  # a ghost touches nothing
             radius = (first.tuning.radius + second.tuning.radius) / 2.0
             if not resolve_bodies(first.body, second.body, radius):
                 continue
             if self.hot_potato:
-                self._explode(first)
-                self._explode(second)
+                self._explode(first, by=second.car_id)
+                self._explode(second, by=first.car_id)
 
-    def _explode(self, car: Car) -> None:
+    def _explode(self, car: Car, by: int | None = None) -> None:
         """Hot-potato contact: the car blows up instead of just bouncing."""
         if car.is_driving:
-            self._lose_life(car, "hot-potato")
+            self._lose_life(car, "hot-potato", by)
 
     def _update_laps(self) -> None:
         """Advance progress along the line and count start-line crossings."""
@@ -397,14 +412,18 @@ class Race:
         position, heading = self.track.point_at(progress % length)
         return Respawn(Spawn(position, heading), progress)
 
-    def _lose_life(self, car: Car, reason: str = "off-table") -> None:
+    def _lose_life(self, car: Car, reason: str = "off-table", by: int | None = None) -> None:
+        if car.shield_timer > 0.0:
+            car.shield_timer = 0.0
+            self.bus.publish(ShieldBlocked(car.car_id))
+            return
         car.lives -= 1
         if car.lives > 0:
             car.begin_respawn(self.rules.respawn_delay)
-            self.bus.publish(CarCrashed(car.car_id, reason))
+            self.bus.publish(CarCrashed(car.car_id, reason, by))
             return
         car.eliminate()
-        self.bus.publish(CarEliminated(car.car_id))
+        self.bus.publish(CarEliminated(car.car_id, by))
         if not any(other.is_present for other in self.cars):
             self._end_race()
 

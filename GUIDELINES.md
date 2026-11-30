@@ -96,6 +96,9 @@ src/racing/
   net/               protocol.py (versioned wire contract), session.py (host authority, client
                      proposals, snapshots), discovery.py (LAN announce/listen), address.py —
                      the only place that touches sockets
+  ai/                network.py (7-12-8-4 tanh net), track_field.py (road grid + rangefinders),
+                     driver.py (Brain), evolution.py (breeding), trainer.py (heats and
+                     generations), store.py (networks and replays) — no pygame, no scene imports
   render/            renderer.py, track_surface.py (baked map), sprites.py (atlas), hud.py,
                      effects.py (skid marks + smoke)
 tests/               mirrors the packages; helpers.py builds synthetic tracks
@@ -364,6 +367,15 @@ simulation, clients propose inputs, and every process renders the same state.
 - **G-N5 (SHOULD)** Bounded I/O: non-blocking sockets, at most `MAX_DATAGRAMS_PER_FRAME` datagrams
   parsed per frame, and every send wrapped so a vanished peer cannot raise into the loop
   [D8 §Network I/O].
+- **G-AI1 (MUST)** `ai/` is a *client* of the rules, like a player: it may read a `Race` and produce
+  `Intent`s, never mutate the world. No pygame imports (the training loop must run without a
+  window), and the fast path — precomputed road field for rangefinders — lives in `ai/` so the
+  simulation itself stays generic. Evolution, not gradients: selection pressure is the loss.
+- **G-AI2 (MUST)** Fitness is a *game* judgement, so it is expressed in game terms and proven by
+  tests: distance along the line, time spent leading, lives taken, and lives lost, each scaled by
+  lap length so every map weighs the same. Damage is attributed where the rules know the culprit
+  (`CarCrashed.by_car_id`), never guessed by the trainer. A car that finishes outranks one that
+  does not.
 - **G-N9 (MUST)** Power-ups are rules, not presentation: `gameplay/powerups.py` owns zones, puddles
   and timers, and writes only `Car.speed_factor` — the physics reads that and never knows a pickup
   exists. Only the host simulates them; snapshots carry zone cooldowns, live puddles and each car's
@@ -446,8 +458,12 @@ crash recovery at the last passed checkpoint when the pack is close, and a progr
 just behind the leader when it is not (the cursor is resynced so the lap still completes) · in-game map editor
 (waypoints, obstacles, naming, save-and-play) sharing one builder with the bundled-track script ·
 title / setup / controls / editor / race / pause / results flow · lobby (host/join) · LAN
-multiplayer through `net/` · five power-ups (local boost, global rush, sticky puddle, life, bomb)
-replicated in snapshots · hot-potato mode (contact explodes) · best-of-3/5 series with a random
+multiplayer through `net/` · eight power-ups (local boost, global rush, sticky puddle, life, bomb,
+shield, ghost, lightning) replicated in snapshots · hot-potato mode (contact explodes) · evolutionary training of neural
+drivers in-game (`T` from setup), with generations, saved networks, champion replays and a live
+network-activation preview (champion vs rivals in red, live power-ups, speed/kills/lives stats) ·
+two perceptions (7 road inputs / 14 with power-ups) and four goals (normal, killing, safe, close) ·
+trained bots raceable from setup (`BOTS` row) · best-of-3/5 series with a random
 map each round · standings panel with lives and position · skid marks and tyre smoke driven by
 lateral slip · baked track surface and cached 36-frame car rotations.
 

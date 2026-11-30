@@ -21,7 +21,8 @@ TRACK_ROW = 0
 SERIES_ROW = 1
 MODE_ROW = 2
 NETWORK_ROW = 3
-FIRST_PLAYER_ROW = 4
+BOTS_ROW = 4
+FIRST_PLAYER_ROW = 5
 
 SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
 MODE_LABELS = {False: "NORMAL", True: "HOT POTATO"}
@@ -32,6 +33,7 @@ class SetupScene:
     def __init__(self, game: Game) -> None:
         self._game = game
         self._selection = FIRST_PLAYER_ROW
+        self._has_network = game.newest_network() is not None
         self._title = pygame.font.Font(None, 96)
         self._label = pygame.font.Font(None, 34)
         self._value = pygame.font.Font(None, 32)
@@ -70,6 +72,10 @@ class SetupScene:
             self._game.change_scene(EditorScene(self._game))
         elif event.key == pygame.K_c:
             self._open_controls()
+        elif event.key == pygame.K_t:
+            from racing.scenes.training import TrainingSetupScene
+
+            self._game.change_scene(TrainingSetupScene(self._game))
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self._start_race()
 
@@ -97,13 +103,18 @@ class SetupScene:
         self._draw_choice_row(
             surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 290
         )
+        bots_value = str(self._game.bots) if self._has_network and not self._networked else "OFF"
+        self._draw_choice_row(surface, BOTS_ROW, "BOTS", bots_value, 340)
+        if not self._has_network:
+            hint = self._small.render("train a driver first (T)", True, MUTED)
+            surface.blit(hint, (surface.get_width() - 300, 348))
 
         if self._networked:
-            self._draw_player_row(surface, self._local_slot, 350)
+            self._draw_player_row(surface, self._local_slot, 395)
             self._draw_network_note(surface)
         else:
             for index in range(self._game.lineup.max_players):
-                self._draw_player_row(surface, index, 350 + index * 48)
+                self._draw_player_row(surface, index, 395 + index * 46)
 
         draw_centered(
             surface,
@@ -114,7 +125,7 @@ class SetupScene:
         )
         draw_centered(
             surface,
-            "M new map    ENTER start    ESC back",
+            "M new map    T train a driver    ENTER start    ESC back",
             self._small,
             surface.get_height() - 52,
             MUTED,
@@ -154,21 +165,21 @@ class SetupScene:
             surface,
             "NETWORK RACE — you are P1, C changes your keys",
             self._value,
-            410,
+            452,
             TEXT,
         )
         draw_centered(
             surface,
             "the other machines join as P2-P4 with their own controls",
             self._small,
-            448,
+            488,
             MUTED,
         )
         draw_centered(
             surface,
             "client machines: SETUP / NETWORK / JOIN",
             self._small,
-            480,
+            520,
             MUTED,
         )
 
@@ -202,6 +213,8 @@ class SetupScene:
             self._game.cycle_network()
         elif self._selection == MODE_ROW:
             self._game.cycle_mode()
+        elif self._selection == BOTS_ROW and self._has_network and not self._networked:
+            self._game.cycle_bots(step)
         elif self._selection == SERIES_ROW:
             self._game.cycle_series(step)
         elif self._selection == TRACK_ROW and not self._series_mode:

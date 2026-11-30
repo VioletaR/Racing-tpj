@@ -25,11 +25,13 @@ class LapCompleted(Event):
 class CarCrashed(Event):
     car_id: int
     reason: str = "off-table"
+    by_car_id: int | None = None  # set when another car caused it
 
 
 @dataclass(frozen=True, slots=True)
 class CarEliminated(Event):
     car_id: int
+    by_car_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +43,11 @@ class CarRespawned(Event):
 class PowerUpCollected(Event):
     car_id: int
     kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class ShieldBlocked(Event):
+    car_id: int
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,6 +6,9 @@ import random
 
 import pygame
 
+from racing.ai.evolution import Genome
+from racing.ai.store import load_network
+from racing.ai.trainer import Trainer
 from racing.config import settings
 from racing.controls.lineup import load_lineup, save_lineup
 from racing.gameplay.series import Series, choose_map, cycle_length
@@ -35,7 +38,9 @@ class Game:
         self.series_best_of = 1
         self.network_mode = "off"  # off | host | join
         self.hot_potato = False  # mode: touching anything explodes
+        self.bots = 0  # neural drivers to race against in local races
         self.net_session: HostSession | ClientSession | None = None
+        self.last_trainer: Trainer | None = None
         self._rng = random.Random()
         self._surface: pygame.Surface | None = None
         self._surface_index = -1
@@ -53,6 +58,23 @@ class Game:
     @staticmethod
     def _read_tracks() -> list[Track]:
         return load_tracks(settings.tracks_dir()) + load_tracks(settings.saved_tracks_dir())
+
+    def cycle_bots(self, step: int) -> None:
+        self.bots = max(0, min(3, self.bots + step))
+
+    def newest_network(self) -> tuple[Genome, tuple[int, ...]] | None:
+        """The most recently trained driver and the layout it was bred in."""
+        folder = settings.networks_dir()
+        if not folder.is_dir():
+            return None
+        files = sorted(folder.glob("gen_*.json"))
+        if not files:
+            return None
+        loaded = load_network(files[-1])
+        if loaded is None:
+            return None
+        genome, _meta, layers = loaded
+        return genome, layers
 
     def cycle_mode(self) -> None:
         self.hot_potato = not self.hot_potato

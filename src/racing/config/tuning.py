@@ -41,7 +41,7 @@ class RaceRules:
 class PowerUpTuning:
     """Pickups: how many, how long they last, and how hard they hit."""
 
-    zones: int = 5  # pickups spread around the racing line
+    zones: int = 8  # one of each kind spread around the racing line
     pickup_radius: float = 55.0  # px
     respawn: float = 10.0  # s before a used zone returns
     boost_duration: float = 4.0  # s of local speed-up
@@ -53,6 +53,9 @@ class PowerUpTuning:
     puddle_slow: float = 0.45  # speed multiplier while stuck
     puddle_owner_grace: float = 1.0  # s the dropper is immune to its own puddle
     puddle_slow_stick: float = 0.6  # s the slow lingers after leaving
+    shield_duration: float = 6.0  # s one crash is absorbed
+    ghost_duration: float = 3.5  # s spent passing through cars and blocks
+    lightning_duration: float = 3.0  # s the others are stuck
     life_cap: int = 9
 
 

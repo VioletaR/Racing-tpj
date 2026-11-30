@@ -68,10 +68,20 @@ starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
 
 ![Series result](docs/series.png)
 
+## Racing against bots
+
+Once a driver has been trained, the race setup's `BOTS` row lets you race against it: `0` to `3`
+neural drivers fill the remaining grid slots (`BOT1`, `BOT2`, …) using the most recently saved
+network. Bots get the same rules as everyone — power-ups, lives, hot-potato mode — and appear in
+the standings like any car. `BOTS` shows `OFF` until a network exists; press `T` to train one. This
+is a local-play feature: in a network match the grid is the players who joined.
+
+![Racing two trained bots](docs/bots.png)
+
 ## Power-ups
 
-Five pickups sit on the racing line, each drawn as a coloured ring with its letter. Drive through
-one and it fires automatically, then the spot goes dark for ten seconds:
+Eight pickups sit on the racing line — one of each kind per lap — drawn as a coloured ring with its
+letter. Drive through one and it fires automatically, then the spot goes dark for ten seconds:
 
 | Ring | Pickup | Effect |
 | ---- | ------ | ------ |
@@ -80,12 +90,17 @@ one and it fires automatically, then the spot goes dark for ten seconds:
 | `P` green | sticky | drops a puddle behind you; rivals who drive into it are slowed to ×0.45 |
 | `+` pink | life | one extra life, up to 9 |
 | `B` red | bomb | crashes one random other car |
+| `D` cyan | shield | absorbs the next crash (6 s) — the life is not spent |
+| `F` periwinkle | ghost | pass through cars and blocks for 3.5 s |
+| `Z` pale yellow | lightning | everyone else stuck at ×0.45 for 3 s |
 
-Boosted cars get a gold glow and a triangle in the standings; a green dot means a car is stuck. A
-yellow `SUPER SPEED` banner counts down the global rush. Online, power-ups are part of the host's
+Cars wear their state: gold ring and triangle for a boost, green for stuck, cyan for a shield,
+violet for a ghost. A silver `SUPER SPEED` banner counts down the global rush. Online, power-ups are part of the host's
 simulation and arrive in snapshots, so clients see the same pickups, puddles and timers.
 
 ![Power-ups in play](docs/powerups.png)
+
+![Shield, ghost, boost and slow](docs/powerups_effects.png)
 
 All the feel numbers — zone count, pickup radius, respawn, durations, factors, puddle size and
 lifetime — live in `PowerUpTuning` in `src/racing/config/tuning.py`.
@@ -98,6 +113,109 @@ with the match — online the host decides it and clients follow — and the HUD
 the whole race so nobody is surprised by the first bump.
 
 ![Hot potato explosion](docs/hot_potato.png)
+
+## Neural drivers (training)
+
+Press `T` in the race setup to open the training screens. A small feed-forward network drives a car:
+
+- **inputs (7):** its speed, its rotation relative to the racing line, and five rangefinder points at
+  −52°, −26°, 0°, +26°, +52° ahead (normalised to the probe length);
+- **hidden layers:** 12 then 8, `tanh`;
+- **outputs (4):** accelerate, brake, left, right.
+
+Training is evolutionary rather than back-propagated: each generation races a population of
+networks in heats (`CARS AT ONCE` at a time), scores each car, and breeds the survivors with
+elitism, tournament selection, crossover and mutation. The setup screen chooses the map, heat size,
+population, generations, seconds per heat, power-ups on/off, hot-potato mode, **vision**, **goal**,
+and whether to resume from the newest saved network. `MAP` also has a **RANDOM EACH GENERATION** setting: every generation
+draws a different circuit (never the same one twice in a row), which is how a network learns to
+drive rather than to memorise one layout.
+
+### Vision
+
+`VISION` decides what the network can see, and therefore how big it is:
+
+| Vision | Inputs | Senses |
+| --- | --- | --- |
+| `ROAD ONLY` | 7 | speed, rotation, five rangefinders |
+| `ROAD + POWER-UPS` | 14 | the above, plus nearest ready pickup (angle, distance), nearest puddle (angle, distance), and its own boost / shield / ghost timers |
+
+The wide layout is what makes power-ups *strategic*: a seven-input driver can only drive the line and
+take whatever it happens to hit; a fourteen-input driver can steer for a pickup, avoid a puddle, or
+hunt when it is shielded. Saved networks remember their layout, and `RESUME FROM` skips a network
+bred with the other vision instead of failing.
+
+### Goal
+
+`GOAL` decides what the score rewards. Weights are fractions of a lap so every map judges behaviour
+the same way:
+
+| Goal | Score | Notes |
+| --- | --- | --- |
+| `NORMAL` | distance + 6 %/s in front + 15 %/kill + 5 %/pickup − 25 %/life lost | finishers rank by time above everyone |
+| `KILLING` | distance ×0.4 + 2 %/s in front + 80 %/kill + 10 %/pickup − 8 %/life lost | hunt rivals: bombs and hot-potato contact pay, crashing is cheap |
+| `SAFE` | distance ×0.5 + 10 %/s in front + 8 %/pickup − 150 %/life lost + 35 %/life held | surviving outranks winning; kills pay nothing |
+| `CLOSE` | distance ×0.5 + 3 %/s in front + 120 %/s within 450 px of a rival + 5 %/pickup − 50 %/life lost | pack racing: keeps a rival in reach instead of running away |
+
+**Every goal pays for power-ups actually used** — each pickup scores 5–10 % of a lap depending on the
+goal — so driving through a zone is worth points in itself, not only through what the pickup does.
+With the wide vision the network can aim for a zone; with the narrow one it still gets paid for
+happening to take it. The champion's pickup count shows in the preview stats, and the run's total
+appears on the results screen.
+
+`NORMAL` and `KILLING`/`SAFE` also differ in what "winning" means: only `NORMAL` gives the huge
+time-based finisher bonus — the others score the race itself, so a clean surviving lap can beat a
+risky win. The formula for the selected goal is printed on the setup screen.
+
+`CLOSE` exists for a different reason: a bot bred to win drifts off into the distance and the race
+stops being a race. Trained with `CLOSE`, the champion is paid for every second it keeps another car
+inside 450 px, so the driver you meet on track stays in the fight and gives you a chance instead of
+disappearing over the horizon. Reach for it when training bots to play *against* people.
+
+A car is scored as
+
+**distance + 6 % of a lap per second spent in front + 15 % of a lap per kill − 25 % of a lap per life lost**
+
+and finishers rank above everyone by time. The bonuses are what make it *race* rather than just
+drive: leading pays, taking a rival out pays, and losing your own life (there are three) costs
+about a quarter of a lap, so a network that wins by crashing out usually ends up behind one that
+stays clean. Kills are attributed to the car that caused the crash — a bomb names its thrower, and a
+hot-potato contact names both cars. Every term is scaled by that map's lap length, so a short oval
+and a long circuit weigh the same.
+
+Heats default to 25 seconds, which on a typical circuit is three to four laps: the population sees a
+large stretch of track per generation instead of just the first corner. With random maps, `best` and
+`mean` are scores on that generation's own circuit (shown next to it), so compare generations on the
+same map rather than across maps of different lengths.
+
+The best network of every generation is written to `saved_networks/`, and its solo run is recorded to
+`saved_recordings/` as a replay: `ENTER` on the results screen plays it back with the camera
+following the champion. Training runs inside the game at roughly **1100 simulation steps per second
+with eight cars** (about 18× real time), because the rangefinders sample a precomputed road grid
+instead of asking the track for the nearest point on every probe.
+
+A trained network can be *watched thinking*. `ENTER` on the training results screen replays the
+champion **racing its rivals** — the champion in blue, the other cars in red — with the live
+power-ups exactly as they were: pickup zones, sticky puddles, boost/shield/ghost glows and the
+global rush banner. A compact horizontal view of the network sits in the top-right corner: the
+seven inputs (`S`, `T`, five `RAY`s), every connection coloured by weight (blue positive, red
+negative), nodes shaded by activation, the four outputs as bars, and the throttle/steer being
+produced at that instant. Bottom-left tracks the champion's numbers — **speed, progress in laps,
+kills, lives lost** — and `V` hides or shows the network panel.
+
+The live training view is the same thing: the actual heat rendered with cars, power-ups and the
+network of whichever car is leading, so you can watch the population learn in the same picture you
+use to judge the champion.
+
+![Watching the network activate](docs/network_preview.png)
+
+![Training](docs/training.png)
+
+![Training setup](docs/training_setup.png)
+
+![Training results](docs/training_results.png)
+
+![Random maps, generation by generation](docs/training_random.png)
 
 ## Multiplayer (LAN)
 

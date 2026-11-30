@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+from typing import ClassVar
 
 import pygame
 
@@ -26,8 +27,17 @@ class CarAtlas:
         self.scale = scale
         self.frame_size = next(iter(frames.values()))[0].get_size()
 
+    _cache: ClassVar[dict[tuple[str, int], CarAtlas]] = {}
+
     @classmethod
     def load(cls, meta_path: Path, scale: int = 2) -> CarAtlas:
+        key = (str(meta_path), max(1, int(scale)))
+        if key not in cls._cache:
+            cls._cache[key] = cls._load_uncached(meta_path, scale)
+        return cls._cache[key]
+
+    @classmethod
+    def _load_uncached(cls, meta_path: Path, scale: int = 2) -> CarAtlas:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         sheet = pygame.image.load(str(meta_path.parent / meta["image"])).convert_alpha()
         cell_width = int(meta["cell"]["width"])
@@ -63,9 +73,23 @@ class CarAtlas:
         step = min(FRAMES_PER_QUADRANT - 1, round(within / DEGREES_PER_STEP))
         return quadrant * FRAMES_PER_QUADRANT + step
 
+    def tinted(self, colour: tuple[int, int, int]) -> CarAtlas:
+        """A copy of the atlas recoloured by ``colour`` (rivals are drawn red)."""
+        frames = {
+            palette: tuple(_tint(sprite, colour) for sprite in row)
+            for palette, row in self._frames.items()
+        }
+        return CarAtlas(frames, self.scale)
+
     def frame(self, palette: str, heading: float) -> pygame.Surface:
         return self._frames[palette][self.frame_index(heading)]
 
     @property
     def palettes(self) -> tuple[str, ...]:
         return tuple(self._frames)
+
+
+def _tint(sprite: pygame.Surface, colour: tuple[int, int, int]) -> pygame.Surface:
+    copy = sprite.copy()
+    copy.fill((*colour, 255), special_flags=pygame.BLEND_RGBA_MULT)
+    return copy

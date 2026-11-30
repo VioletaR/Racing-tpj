@@ -37,6 +37,16 @@ def saved_tracks_dir() -> Path:
 NETWORK_PORT = 7777  # UDP port the host listens on
 
 
+def networks_dir() -> Path:
+    """Evolved drivers saved by the training screens (user data)."""
+    return assets_root().parent / "saved_networks"
+
+
+def recordings_dir() -> Path:
+    """Champion replays saved next to the networks."""
+    return assets_root().parent / "saved_recordings"
+
+
 def controls_path() -> Path:
     """Where per-player key bindings are remembered between sessions."""
     return assets_root().parent / "controls.json"
