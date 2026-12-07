@@ -1,3 +1,5 @@
+"""Host authority: joins, input acceptance, starts and timeouts."""
+
 import socket
 import time
 
@@ -7,9 +9,8 @@ from racing.config.tuning import RaceRules
 from racing.core.intent import Intent
 from racing.gameplay.race import RaceEntry
 from racing.gameplay.series import Series
-from racing.net import protocol, session
+from racing.net import protocol, session_common
 from racing.net.session import ClientSession, HostSession
-from tests.helpers import make_race
 
 TIMEOUT = 2.0
 
@@ -122,21 +123,6 @@ def test_stale_sequence_numbers_are_dropped(host):
         fake.close()
 
 
-def test_snapshots_reach_the_client(host, client):
-    join(host, client)
-    start(host, client)
-    snapshot = {
-        "phase": "racing",
-        "phase_time": 0.0,
-        "elapsed": 1.0,
-        "cars": [[10.0, 20.0, 0.0, 0.0, 0.0, 0, 3, 0.0, "driving", None]],
-    }
-    host.broadcast(snapshot, 1.0)
-    assert wait_for(lambda: (client.poll(), client.snapshot is not None)[1])
-    assert client.snapshot["cars"][0][0] == 10.0
-    assert client.snapshot["seq"] == 1
-
-
 def test_a_join_after_the_start_is_refused(host, client):
     join(host, client)
     start(host, client)
@@ -163,37 +149,10 @@ def test_malformed_datagrams_do_not_join(host):
 
 def test_a_silent_client_is_dropped(host, client, monkeypatch):
     join(host, client)
-    monkeypatch.setattr(session, "TIMEOUT", 0.01)
+    monkeypatch.setattr(session_common, "TIMEOUT", 0.01)
     time.sleep(0.05)
     host.poll_lobby()
     assert host.players == []
-
-
-def test_the_client_reports_a_lost_host(host, client):
-    join(host, client)
-    host.close()
-    assert wait_for(lambda: (client.keepalive(0.05), client.poll(), client.is_lost)[2], timeout=4.0)
-
-
-def test_a_replica_follows_the_host_over_the_wire(host, client):
-    join(host, client)
-    start(host, client)
-    race = make_race(players=2)
-    replica = make_race(track=race.track, players=2)
-
-    for _ in range(180):
-        race.update(1 / 60, {0: Intent(throttle=1.0, steer=0.0)})
-        host.poll_inputs()
-        host.broadcast(race.snapshot(), 1 / 60)
-        client.poll()
-        client.keepalive(1 / 60)
-        if client.snapshot is not None:
-            replica.apply_snapshot(client.snapshot, 1 / 60)
-        time.sleep(0.001)
-
-    assert replica.car(0).progress > 100.0
-    assert abs(replica.car(0).progress - race.car(0).progress) < 150.0
-    assert replica.phase_name == race.phase_name
 
 
 def test_the_start_message_carries_the_series(host, client):

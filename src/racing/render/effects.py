@@ -3,52 +3,37 @@
 Presentation only: effects read car state, never write it. Both kinds are simple
 particles with a lifetime, drawn through two reusable overlays (ground and air)
 so alpha blending does not cost a surface allocation per particle.
+
+The particle data, constants and drawing helpers live in
+:mod:`racing.render.particles`; they are re-exported here for compatibility.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass as dataclass  # re-exported for compatibility
 
 import pygame
 
 from racing.config.tuning import EffectsTuning
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, Car
+from racing.render.particles import (
+    BLAST_COLORS,  # noqa: F401  (re-exported)
+    BLAST_LIFE,
+    MARK_COLOR,  # noqa: F401  (re-exported)
+    MAX_BLASTS,
+    MAX_MARKS,
+    MAX_SMOKE,
+    SMOKE_COLOR,  # noqa: F401  (re-exported)
+    Blast,
+    SkidMark,
+    SmokePuff,
+    draw_blasts,
+    draw_marks,
+    draw_smoke,
+)
 from racing.world.camera import View
-
-MAX_MARKS = 600
-MAX_SMOKE = 140
-MAX_BLASTS = 24
-BLAST_LIFE = 0.55
-BLAST_COLORS = ((255, 232, 140), (255, 170, 70), (226, 84, 46))
-
-MARK_COLOR = (30, 21, 14)
-SMOKE_COLOR = (214, 214, 214)
-
-
-@dataclass(slots=True)
-class SkidMark:
-    position: Vec2
-    heading: float
-    life: float
-    max_life: float
-
-
-@dataclass(slots=True)
-class Blast:
-    position: Vec2
-    life: float
-    max_life: float
-
-
-@dataclass(slots=True)
-class SmokePuff:
-    position: Vec2
-    velocity: Vec2
-    life: float
-    max_life: float
-    radius: float
 
 
 def lateral_slip(car: Car) -> float:
@@ -105,20 +90,7 @@ class Effects:
             return
         overlay = self._overlay("ground", target.get_size())
         overlay.fill((0, 0, 0, 0))
-        for mark in self._marks:
-            if not view.contains(mark.position, margin=24.0):
-                continue
-            alpha = int(170 * min(1.0, mark.life / mark.max_life))
-            forward = Vec2.from_angle(mark.heading)
-            start = mark.position - forward * 4.0
-            end = mark.position + forward * 4.0
-            pygame.draw.line(
-                overlay,
-                (*MARK_COLOR, alpha),
-                (start.x - view.x, start.y - view.y),
-                (end.x - view.x, end.y - view.y),
-                3,
-            )
+        draw_marks(overlay, self._marks, view)
         target.blit(overlay, (0, 0))
 
     def draw_air(self, target: pygame.Surface, view: View) -> None:
@@ -127,17 +99,7 @@ class Effects:
             return
         overlay = self._overlay("air", target.get_size())
         overlay.fill((0, 0, 0, 0))
-        for puff in self._smoke:
-            if not view.contains(puff.position, margin=40.0):
-                continue
-            fade = max(0.0, puff.life / puff.max_life)
-            radius = puff.radius * (1.0 + 1.4 * (1.0 - fade))
-            pygame.draw.circle(
-                overlay,
-                (*SMOKE_COLOR, int(110 * fade)),
-                (int(puff.position.x - view.x), int(puff.position.y - view.y)),
-                max(1, int(radius)),
-            )
+        draw_smoke(overlay, self._smoke, view)
         target.blit(overlay, (0, 0))
 
     def _emit_for(self, car: Car, dt: float) -> None:
@@ -217,13 +179,4 @@ class Effects:
         return ((value ^ (value >> 16)) & 0xFFFF) / 32767.5 - 1.0
 
     def _draw_blasts(self, target: pygame.Surface, view: View) -> None:
-        for blast in self._blasts:
-            if not view.contains(blast.position, margin=60.0):
-                continue
-            fade = max(0.0, blast.life / blast.max_life)
-            centre = (round(blast.position.x - view.x), round(blast.position.y - view.y))
-            for index, colour in enumerate(BLAST_COLORS):
-                radius = round((14 + index * 12) * (1.6 - 0.6 * fade))
-                pygame.draw.circle(target, colour, centre, max(2, radius), 0 if index == 0 else 3)
-            ring = round(46 * (1.0 + (1.0 - fade)))
-            pygame.draw.circle(target, (255, 214, 120), centre, ring, 2)
+        draw_blasts(target, self._blasts, view)

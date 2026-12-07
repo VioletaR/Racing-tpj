@@ -283,33 +283,46 @@ uv run pytest -q
 uv run pytest --cov=racing --cov-report=term
 ```
 
+`tests/test_architecture.py` is part of the suite and enforces the structure rather than trusting it:
+every module is **under 200 lines**, imports only point at equal or lower layers, pygame stays out of
+the rules packages, and the required patterns from the design deck (Game Loop, FSM, Command,
+Observer/Event Queue, Flyweight, Type Object, Component) are still wired in.
+
 ## Layout
 
 ```
 src/racing/
-  app.py          window, fixed-step loop, scene switching, shared assets
-  scenes/         title / setup / controls / editor / race / results screens
+  app.py          window, fixed-step loop, scene switching, shared services
+  track_select.py live map list, RANDOM entry, baked-map cache (Game mixin)
+  scenes/         one module per screen plus its drawing helpers; race.py and training.py are
+                  compatibility facades over race_scene.py / training_setup.py / training_run.py /
+                  training_results.py
   config/         settings (window, paths) and tuning (car feel, rules, camera, effects)
   core/           Vec2, FSM, event bus, Intent
   entities/       Car (body + lives + behaviour FSM), Brain protocol
   physics/        arcade integration, collision detection and resolution
-  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder,
+  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder + spline,
                   procedural generator, camera
-  gameplay/       race rules (laps, lives, elimination, finish), power-ups, best-of-N series
+  gameplay/       race rules (race.py + simulation/snapshot mixins + phase types), power-ups,
+                  best-of-N series
   controls/       key bindings and player schemes, lineup, keyboard driver
+  ai/             networks, driver, evolution, trainer + heat/fitness/recording splits, store,
+                  goals, preview — no pygame
   audio/          synth.py (procedural WAV cues), audio.py (mixer, engine loop, mute)
-  render/         renderer, baked track surface, sprite atlas, HUD, effects
+  render/         renderer, baked track surface, sprite atlas, HUD, effects + particles
 assets/
   sprites/        NES car atlas (4 palettes, 9 rotations per quadrant)
   tracks/         bundled tracks (ring, oval, dumbbell) — shipped data
-  sounds/         generated WAV cues (scripts/gen_sounds.py)
+  sounds/         cues + engine loops (scripts/gen_sounds.py, make_engine_loops.py)
 saved_tracks/     maps created in the editor (your data, never overwritten by tooling)
 controls.json     your key bindings, written by the controls screen
 ```
 
 The dependency direction is one-way (`core` → `world`/`physics` → `entities` → `gameplay` →
-`controls`/`render` → `scenes` → `app`); nothing below `scenes` imports pygame. See
-[GUIDELINES.md](GUIDELINES.md) for the rules this code is held to.
+`controls`/`render` → `scenes` → `app`), pygame is confined to the app shell, input, rendering,
+scenes and the audio mixer, and the rules packages import plain Python only. See
+[GUIDELINES.md](GUIDELINES.md) for the rules this code is held to — and
+`tests/test_architecture.py`, which fails the build if any of them drift.
 
 ## Random maps
 

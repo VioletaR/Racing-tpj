@@ -6,33 +6,20 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from racing.config import settings
-from racing.scenes.base import (
-    MENU_BACK_KEYS,
-    MENU_MOVE_KEYS,
-    MENU_SELECT_KEYS,
-    draw_centered,
+from racing.scenes.base import MENU_BACK_KEYS, MENU_MOVE_KEYS, MENU_SELECT_KEYS
+from racing.scenes.setup_draw import draw_setup
+from racing.scenes.setup_layout import (
+    BOT_NET_ROW,
+    BOTS_ROW,
+    FIRST_PLAYER_ROW,
+    MODE_ROW,
+    NETWORK_ROW,
+    SERIES_ROW,
+    TRACK_ROW,
 )
 
 if TYPE_CHECKING:
     from racing.app import Game
-
-TEXT = (238, 238, 238)
-MUTED = (150, 150, 160)
-ACCENT = (252, 152, 56)
-OFF = (96, 96, 108)
-
-TRACK_ROW = 0
-SERIES_ROW = 1
-MODE_ROW = 2
-NETWORK_ROW = 3
-BOTS_ROW = 4
-BOT_NET_ROW = 5
-FIRST_PLAYER_ROW = 6
-
-SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
-MODE_LABELS = {False: "NORMAL", True: "HOT POTATO"}
-NETWORK_LABELS = {"off": "OFF", "host": "HOST", "join": "JOIN"}
 
 
 class SetupScene:
@@ -101,60 +88,7 @@ class SetupScene:
         return
 
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill(settings.BACKGROUND)
-        draw_centered(surface, "RACE SETUP", self._title, 66, TEXT)
-
-        self._draw_choice_row(
-            surface,
-            TRACK_ROW,
-            "TRACK",
-            self._track_row_value(),
-            130,
-            note=None
-            if self._series_mode or self._game.random_map
-            else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
-        )
-        self._draw_choice_row(
-            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 172
-        )
-        self._draw_choice_row(surface, MODE_ROW, "MODE", MODE_LABELS[self._game.hot_potato], 214)
-        self._draw_choice_row(
-            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 256
-        )
-        bots_value = str(self._game.bots) if self._has_network and not self._networked else "OFF"
-        self._draw_choice_row(surface, BOTS_ROW, "BOTS", bots_value, 298)
-        self._draw_choice_row(
-            surface,
-            BOT_NET_ROW,
-            "BOT BRAIN",
-            self._game.bot_network_label(),
-            340,
-        )
-        if not self._has_network:
-            hint = self._small.render("train a driver first (T)", True, MUTED)
-            surface.blit(hint, (surface.get_width() - 300, 346))
-
-        if self._networked:
-            self._draw_player_row(surface, self._local_slot, 392)
-            self._draw_network_note(surface)
-        else:
-            for index in range(self._game.lineup.max_players):
-                self._draw_player_row(surface, index, 392 + index * 42)
-
-        draw_centered(
-            surface,
-            "UP/DOWN select    LEFT/RIGHT change    SPACE add/remove    C keys",
-            self._small,
-            surface.get_height() - 78,
-            MUTED,
-        )
-        draw_centered(
-            surface,
-            "G random map    M edit map    T train    ENTER start    ESC back",
-            self._small,
-            surface.get_height() - 52,
-            MUTED,
-        )
+        draw_setup(surface, self)
 
     @property
     def _series_mode(self) -> bool:
@@ -164,74 +98,6 @@ class SetupScene:
     def _local_slot(self) -> int:
         active = self._game.lineup.enabled_indices()
         return active[0] if active else 0
-
-    def _draw_choice_row(
-        self,
-        surface: pygame.Surface,
-        row: int,
-        title: str,
-        value: str,
-        y: int,
-        note: str | None = None,
-    ) -> None:
-        selected = self._selection == row
-        self._draw_highlight(surface, y, selected)
-        colour = ACCENT if selected else MUTED
-        label = self._label.render(title, True, colour)
-        surface.blit(label, (300, y))
-        rendered = self._value.render(value, True, TEXT)
-        surface.blit(rendered, (520, y + 2))
-        if note is not None:
-            counter = self._small.render(note, True, MUTED)
-            surface.blit(counter, (surface.get_width() - 320, y + 8))
-
-    def _draw_network_note(self, surface: pygame.Surface) -> None:
-        draw_centered(
-            surface,
-            "NETWORK RACE — you are P1, C changes your keys",
-            self._value,
-            442,
-            TEXT,
-        )
-        draw_centered(
-            surface,
-            "the other machines join as P2-P4 with their own controls",
-            self._small,
-            474,
-            MUTED,
-        )
-        draw_centered(
-            surface,
-            "client machines: SETUP / NETWORK / JOIN",
-            self._small,
-            502,
-            MUTED,
-        )
-
-    def _draw_player_row(self, surface: pygame.Surface, index: int, y: int) -> None:
-        lineup = self._game.lineup
-        slot = lineup.slots[index]
-        selected = self._selection == FIRST_PLAYER_ROW + index
-        self._draw_highlight(surface, y, selected)
-        colour = TEXT if slot.enabled else OFF
-        label = self._label.render(f"P{index + 1}", True, ACCENT if slot.enabled else OFF)
-        surface.blit(label, (300, y))
-        scheme_text = slot.scheme.describe() if slot.enabled else ""
-        scheme = self._value.render(scheme_text, True, colour)
-        surface.blit(scheme, (520, y + 2))
-        state = "ON" if slot.enabled else "OFF"
-        badge = self._value.render(state, True, (110, 230, 130) if slot.enabled else OFF)
-        surface.blit(badge, (surface.get_width() - 300, y + 2))
-        if not slot.enabled:
-            hint = self._small.render("space to add", True, MUTED)
-            surface.blit(hint, (surface.get_width() - 230, y + 10))
-
-    def _draw_highlight(self, surface: pygame.Surface, y: int, selected: bool) -> None:
-        if not selected:
-            return
-        rect = pygame.Rect(260, y - 10, surface.get_width() - 520, 44)
-        pygame.draw.rect(surface, (30, 30, 44), rect, border_radius=8)
-        pygame.draw.rect(surface, ACCENT, rect, width=2, border_radius=8)
 
     def _adjust(self, step: int) -> None:
         if self._selection == NETWORK_ROW:
@@ -246,13 +112,6 @@ class SetupScene:
             self._game.cycle_series(step)
         elif self._selection == TRACK_ROW and not self._series_mode:
             self._game.cycle_track(step)
-
-    def _track_row_value(self) -> str:
-        if self._series_mode:
-            return "RANDOM EACH ROUND"
-        if self._game.random_map:
-            return "RANDOM EACH RACE"
-        return self._game.track.name
 
     def _random_map(self) -> None:
         from racing.world.generator import generate_track

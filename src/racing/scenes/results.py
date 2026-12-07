@@ -11,26 +11,15 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from racing.config import settings
 from racing.controls.commands import MENU, Command, event_command
-from racing.entities.car import Car
 from racing.net.match import host_race, read_start
 from racing.net.session import ClientSession, HostSession
-from racing.render.hud import PANEL_ACCENTS
-from racing.scenes.base import (
-    MENU_BACK_KEYS,
-    MENU_MOVE_KEYS,
-    MENU_SELECT_KEYS,
-    draw_centered,
-)
+from racing.scenes.base import MENU_BACK_KEYS, MENU_MOVE_KEYS, MENU_SELECT_KEYS
+from racing.scenes.results_draw import draw_results
 
 if TYPE_CHECKING:
     from racing.app import Game
     from racing.gameplay.race import Race
-
-TEXT = (238, 238, 238)
-MUTED = (160, 160, 170)
-ACCENT = (252, 152, 56)
 
 
 class ResultsScene:
@@ -101,44 +90,7 @@ class ResultsScene:
             self._open_race(race)
 
     def draw(self, surface: pygame.Surface) -> None:
-        surface.fill(settings.BACKGROUND)
-        series = self._game.series
-        heading = "ROUND RESULT" if series is not None else "RESULTS"
-        draw_centered(surface, heading, self._title, 80, TEXT)
-
-        ranking = self._race.ranking()
-        if ranking:
-            winner = self._race.car(ranking[0])
-            colour = PANEL_ACCENTS.get(winner.palette, TEXT)
-            draw_centered(surface, f"{winner.label} WINS", self._row, 160, colour)
-
-        top = 220
-        for place, car_id in enumerate(ranking, start=1):
-            car = self._race.car(car_id)
-            colour = PANEL_ACCENTS.get(car.palette, TEXT)
-            line = f"{place}.   {car.label}        {self._status(car)}"
-            draw_centered(surface, line, self._row, top + (place - 1) * 46, colour)
-
-        draw_centered(surface, self._footer(), self._small, surface.get_height() - 70, MUTED)
-        if series is not None:
-            labels = [entry.label for entry in self._race.entries]
-            score = "      ".join(f"{label} {wins}" for label, wins in series.score(labels))
-            draw_centered(surface, f"BEST OF {series.best_of}      {score}", self._body, 470, MUTED)
-            champion = series.champion()
-            if champion is not None:
-                draw_centered(surface, f"{champion} WINS THE SERIES", self._row, 522, ACCENT)
-            else:
-                draw_centered(surface, self._next_hint(), self._body, 522, TEXT)
-
-    def _footer(self) -> str:
-        if self._client:
-            return "waiting for the host..."
-        if self._host:
-            return "ENTER next race      R new match      ESC setup"
-        return "R restart      ESC setup"
-
-    def _next_hint(self) -> str:
-        return "waiting for the host" if self._client else "ENTER next round"
+        draw_results(surface, self)
 
     def _host_continue(self) -> None:
         series = self._game.series
@@ -191,11 +143,3 @@ class ResultsScene:
         from racing.scenes.setup import SetupScene
 
         self._game.change_scene(SetupScene(self._game))
-
-    @staticmethod
-    def _status(car: Car) -> str:
-        if not car.is_present:
-            return "eliminated"
-        if car.finished_at is not None:
-            return f"{car.finished_at:.2f} s"
-        return f"lap {car.laps + 1}"

@@ -15,34 +15,15 @@ from racing.config import settings
 from racing.controls.lineup import load_lineup, save_lineup
 from racing.gameplay.series import Series, choose_map, cycle_length
 from racing.net.session import ClientSession, HostSession
-from racing.render.track_surface import render_track_map
 from racing.scenes.base import Scene
 from racing.scenes.title import TitleScene
-from racing.world.loader import load_tracks
+from racing.track_select import GENERATED_PREFIX, TrackSelectMixin, cycle_choice
 from racing.world.track import Track
 
-GENERATED_PREFIX = "Random Circuit"
+__all__ = ["GENERATED_PREFIX", "Game", "cycle_choice", "main"]
 
 
-def cycle_choice(count: int, index: int, random_map: bool, step: int) -> tuple[int, bool]:
-    """Track selector state: maps 0..count-1 then a RANDOM entry after them."""
-    if count <= 0:
-        return 0, False
-    if random_map:
-        if step > 0:
-            return 0, False
-        if step < 0:
-            return count - 1, False
-        return index % count, True
-    index += step
-    if index >= count:
-        return count - 1, True
-    if index < 0:
-        return 0, True
-    return index, False
-
-
-class Game:
+class Game(TrackSelectMixin):
     def __init__(self) -> None:
         # Ask for a small mono mix before pygame.init() starts the mixer.
         pygame.mixer.pre_init(22050, -16, 1, 512)
@@ -74,44 +55,6 @@ class Game:
 
         self.scene: Scene = TitleScene(self)
         self._accumulator = 0.0
-
-    @property
-    def track(self) -> Track:
-        return self.tracks[self.track_index]
-
-    def select_track(self, index: int) -> None:
-        self.track_index = index % len(self.tracks)
-        self.random_map = False
-
-    def cycle_track(self, step: int) -> None:
-        """Move through the maps, with a RANDOM entry after the last one."""
-        self.track_index, self.random_map = cycle_choice(
-            len(self.tracks), self.track_index, self.random_map, step
-        )
-
-    def pick_random_map(self) -> None:
-        """Draw the map for this race (never the one already selected)."""
-        index = choose_map([track.name for track in self.tracks], self.track.name, self._rng)
-        self.track_index = index
-        self.random_map = True
-
-    def add_track(self, track: Track) -> int:
-        """Put a generated circuit in the live list (never on disk)."""
-        self.tracks.append(track)
-        return len(self.tracks) - 1
-
-    def add_generated_track(self, track: Track) -> int:
-        """Keep one session-only generated map: a new one replaces the old."""
-        for index, existing in enumerate(self.tracks):
-            if existing.name.startswith(GENERATED_PREFIX):
-                self.tracks[index] = track
-                return index
-        self.tracks.append(track)
-        return len(self.tracks) - 1
-
-    @staticmethod
-    def _read_tracks() -> list[Track]:
-        return load_tracks(settings.tracks_dir()) + load_tracks(settings.saved_tracks_dir())
 
     def cycle_bots(self, step: int) -> None:
         self.bots = max(0, min(3, self.bots + step))
@@ -186,25 +129,6 @@ class Game:
 
     def save_lineup(self) -> None:
         save_lineup(self.lineup, settings.controls_path())
-
-    def reload_tracks(self, select: str | None = None) -> None:
-        """Re-read both track directories, optionally selecting one by name."""
-        self.tracks = self._read_tracks()
-        if select is not None:
-            for index, track in enumerate(self.tracks):
-                if track.name == select:
-                    self.track_index = index
-                    break
-        self._surface = None
-        self._surface_index = -1
-
-    @property
-    def track_surface(self) -> pygame.Surface:
-        """Baked map for the selected track; only the current one is kept."""
-        if self._surface is None or self._surface_index != self.track_index:
-            self._surface = render_track_map(self.track)
-            self._surface_index = self.track_index
-        return self._surface
 
     def change_scene(self, scene: Scene) -> None:
         self.audio.stop_engine()

@@ -73,41 +73,63 @@ consequences govern everything below:
 
 ## 2. Repository layout and module boundaries
 
-**G-S1 (MUST)** Layout. One package, one concern per module, no module doing two jobs:
+**G-S1 (MUST)** Layout. One package, one concern per module, no module doing two jobs, and **no
+module at or above 200 lines**:
 
 ```
 src/racing/
   __main__.py        entry point: python -m racing
-  app.py             Game: window, clock, fixed-step loop, scene switching, shared assets
-  scenes/            base.py (Scene protocol), title.py, setup.py, controls.py, editor.py,
-                     race.py,
-                     results.py
-  config/            settings.py (window, paths), tuning.py (car feel, rules, camera, effects)
+  app.py             Game: window, clock, fixed-step loop, scene switching, shared services
+  track_select.py    live map list, selection + RANDOM entry, baked-map cache (Game mixin)
+  scenes/            base.py (Scene protocol), title.py, controls.py
+                     setup.py + setup_layout.py + setup_draw.py
+                     editor.py + editor_draw.py
+                     race.py (compat facade) + race_scene.py + race_entries.py +
+                        race_networking.py + race_presentation.py
+                     results.py + results_draw.py
+                     preview.py + preview_draw.py
+                     lobby.py + lobby_ui.py
+                     training.py (compat facade) + training_common.py + training_setup.py +
+                        training_run.py + training_results.py
+  config/            settings.py (window, paths), tuning.py (car feel, rules, camera, effects,
+                     power-ups)
   core/              vec2.py, fsm.py, events.py, intent.py
   entities/          car.py (body + lives + counters + behaviour FSM), brain.py (driver protocol)
   physics/           body.py (integration), collision.py (detect + resolve)
   world/             tilemap.py, track.py, loader.py (JSON <-> Track), camera.py,
-                     track_builder.py (waypoints -> playable track), generator.py (random circuits)
-                     — one builder, so generated and hand-drawn maps are equally valid
-  gameplay/          race.py (laps, lives, elimination, finish) — the only rules owner;
-                     powerups.py (pickups, puddles, boosts — writes Car.speed_factor only);
-                     series.py (best-of-N wins, random maps); focus.py (camera target)
+                     track_builder.py (draft -> payload -> spawns), spline.py (Catmull-Rom,
+                     sampling, grid stamping), generator.py (random circuits)
+  gameplay/          race.py (Race composed from mixins), race_types.py (phases, entries, respawn
+                     data), race_simulation.py (driving, laps, lives, elimination),
+                     race_snapshot.py (snapshot wire codec), powerups.py (director),
+                     powerup_types.py (kinds, zones, puddles), series.py (best-of-N wins,
+                     random maps), focus.py (camera target)
   controls/          commands.py (commands + schemes), lineup.py (players, per-key bindings,
                      persistence), keyboard.py
-  net/               protocol.py (versioned wire contract), session.py (host authority, client
-                     proposals, snapshots), discovery.py (LAN announce/listen), address.py —
-                     the only place that touches sockets
-  ai/                network.py (7-12-8-4 tanh net), track_field.py (road grid + rangefinders),
-                     driver.py (Brain), evolution.py (breeding), trainer.py (heats and
-                     generations), store.py (networks and replays) — no pygame, no scene imports
+  net/               protocol.py (versioned wire contract), session.py (compat facade) +
+                     session_common.py + host_session.py + client_session.py, discovery.py,
+                     address.py, match.py — the only place that touches sockets
+  ai/                network.py (7/14-input tanh net), track_field.py (road grid + rangefinders),
+                     driver.py (Brain), evolution.py (breeding), trainer.py (generations),
+                     heat.py (heat stats + lifecycle), fitness.py (goal scoring), recording.py
+                     (champion replays), store.py (networks and replays), goals.py (training
+                     goals), preview.py (activations) — no pygame, no scene imports
   audio/             synth.py (procedural WAV cues), audio.py (mixer, engine loop, mute)
   render/            renderer.py, track_surface.py (baked map), sprites.py (atlas), hud.py,
-                     effects.py (skid marks + smoke)
-tests/               mirrors the packages; helpers.py builds synthetic tracks
-scripts/             gen_track.py regenerates the bundled tracks only
-assets/              sprites/ and tracks/ — shipped data, never imported as code
+                     effects.py + particles.py (skid marks, smoke, blasts), powerups.py,
+                     network_panel.py (live activations)
+tests/               mirrors the packages; helpers.py builds synthetic tracks;
+                     test_architecture.py enforces this section (size, layering, pygame boundary,
+                     required patterns)
+scripts/             gen_track.py (bundled tracks), gen_sounds.py (cues),
+                     make_engine_loops.py (engine loops from the recording)
+assets/              sprites/, tracks/, sounds/ — shipped data, never imported as code
 saved_tracks/        maps written by the in-game editor: user data, outside assets/
 ```
+
+`scenes/race.py` and `scenes/training.py` are thin **compatibility facades**: they re-export the
+scene classes from their split modules so existing imports keep working. Prefer importing the
+specific module in new code.
 
 **G-S2 (MUST)** Dependencies point one way:
 `config`/`core` ← `world`/`physics` ← `entities` ← `gameplay` ← `controls`/`render` ← `scenes` ←
@@ -115,18 +137,20 @@ saved_tracks/        maps written by the in-game editor: user data, outside asse
 `gameplay`; nothing below `scenes` imports `scenes` or `app`. A cycle here is the concrete form of
 the *content coupling* the OOP deck warns about [D3].
 
-**G-S3 (MUST)** pygame is a rendering/input detail, not the game's architecture. `pygame.display`,
-`pygame.event`, `pygame.image`, `pygame.font` and `pygame.key` appear only in `app.py`, `controls/`,
-`render/` and the image loaders; `core/`, `world/`, `physics/`, `entities/` and `gameplay/` import
-plain Python only. That is what makes the rules testable headless (§11) and is the practical face of
-"separation of concerns" [D3].
+**G-S3 (MUST)** pygame is a rendering/input detail, not the game's architecture. It appears only in
+the app shell (`app.py`, `track_select.py`), `scenes/`, `controls/`, `render/` and the audio mixer;
+`core/`, `world/`, `physics/`, `entities/`, `gameplay/`, `ai/` and `net/` import plain Python only.
+That is what makes the rules testable headless (§11) and is the practical face of "separation of
+concerns" [D3]; `tests/test_architecture.py` enforces it.
 
 **G-S4 (MUST)** Asset file I/O lives in the loaders (`world/loader.py` for JSON, `render/sprites.py`
 for images) and every path comes from `config/settings.py`. No entity or scene opens a file; a
 missing asset fails loudly at startup, not as a black car at frame 900.
 
-**G-S5 (SHOULD)** Modules stay under ~300 lines and functions under ~40 lines. When a module needs a
-table of contents, split it. This is the measurable version of "one responsibility" [D3].
+**G-S5 (MUST)** Modules stay **under 200 lines** and functions under ~40 lines. When a module needs a
+table of contents, split it. This is the measurable version of "one responsibility" [D3], enforced by
+`tests/test_architecture.py` along with the layering of G-S2, the pygame boundary of G-S3 and the
+presence of the required patterns of §4.
 
 **G-S6 (SHOULD)** Data is separate from rules: tracks, car types, item types and tuning numbers live
 in JSON/`tuning.py` and are loaded, not hard-coded into classes (see G-P6.2).
@@ -162,8 +186,12 @@ in JSON/`tuning.py` and are loaded, not hard-coded into classes (see G-P6.2).
 
 ## 4. Patterns — where they are used here
 
-Source: [D4], after Nystrom, *Game Programming Patterns*. The table is deliberately prescriptive:
-some patterns are **required**, some are **allowed**, some are **not now**.
+Source: [D4], after Nystrom, *Game Programming Patterns*. The deck's slides were checked one by one
+against this table (Command, Flyweight, Observer, Prototype, Singleton, State, Double Buffer, Game
+Loop, Update, Bytecode, Subclass Sandbox, Type Object, Component, Event Queue, Service Locator), so
+every pattern the deck teaches has an explicit verdict. The table is deliberately prescriptive: some
+patterns are **required**, some are **allowed**, some are **not now**. `tests/test_architecture.py`
+asserts the required ones are still wired in.
 
 | Pattern | Verdict | Concrete use in this project | Rule |
 | --- | --- | --- | --- |
@@ -407,7 +435,7 @@ simulation, clients propose inputs, and every process renders the same state.
 
 ## 11. Testing and quality gates
 
-- **G-S5 (MUST)** Sound is presentation and optional: the `audio/` package may be asked for any cue at
+- **G-S7 (MUST)** Sound is presentation and optional: the `audio/` package may be asked for any cue at
   any time, must never raise when the mixer is missing, and no rule, entity or physics module may read
   audio state. Cues are generated from code (`synth.py`); the only recordings are the engine loops,
   which must stay under a permissive licence (CC0 or CC-BY) and be credited — with the attribution
