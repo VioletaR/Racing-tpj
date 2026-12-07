@@ -87,7 +87,8 @@ src/racing/
   entities/          car.py (body + lives + counters + behaviour FSM), brain.py (driver protocol)
   physics/           body.py (integration), collision.py (detect + resolve)
   world/             tilemap.py, track.py, loader.py (JSON <-> Track), camera.py,
-                     track_builder.py (waypoints -> playable track)
+                     track_builder.py (waypoints -> playable track), generator.py (random circuits)
+                     — one builder, so generated and hand-drawn maps are equally valid
   gameplay/          race.py (laps, lives, elimination, finish) — the only rules owner;
                      powerups.py (pickups, puddles, boosts — writes Car.speed_factor only);
                      series.py (best-of-N wins, random maps); focus.py (camera target)
@@ -99,6 +100,7 @@ src/racing/
   ai/                network.py (7-12-8-4 tanh net), track_field.py (road grid + rangefinders),
                      driver.py (Brain), evolution.py (breeding), trainer.py (heats and
                      generations), store.py (networks and replays) — no pygame, no scene imports
+  audio/             synth.py (procedural WAV cues), audio.py (mixer, engine loop, mute)
   render/            renderer.py, track_surface.py (baked map), sprites.py (atlas), hud.py,
                      effects.py (skid marks + smoke)
 tests/               mirrors the packages; helpers.py builds synthetic tracks
@@ -405,6 +407,12 @@ simulation, clients propose inputs, and every process renders the same state.
 
 ## 11. Testing and quality gates
 
+- **G-S5 (MUST)** Sound is presentation and optional: the `audio/` package may be asked for any cue at
+  any time, must never raise when the mixer is missing, and no rule, entity or physics module may read
+  audio state. Cues are generated from code (`synth.py`); the only recordings are the engine loops,
+  which must stay under a permissive licence (CC0 or CC-BY) and be credited — with the attribution
+  line — in `assets/sounds/CREDITS.md`.
+
 - **G-Q1 (MUST)** Tests run headless: `tests/conftest.py` sets `SDL_VIDEODRIVER=dummy` and
   `SDL_AUDIODRIVER=dummy` before importing pygame, so plain `uv run pytest` needs no window, no sound
   card and no human. A test that needs a display uses the session `display` fixture.
@@ -457,13 +465,13 @@ camera with clamping and focus hysteresis · chequered start/finish line baked i
 crash recovery at the last passed checkpoint when the pack is close, and a progress-consistent rescue
 just behind the leader when it is not (the cursor is resynced so the lap still completes) · in-game map editor
 (waypoints, obstacles, naming, save-and-play) sharing one builder with the bundled-track script ·
-title / setup / controls / editor / race / pause / results flow · lobby (host/join) · LAN
-multiplayer through `net/` · eight power-ups (local boost, global rush, sticky puddle, life, bomb,
+title / setup / controls / editor / race / pause / results flow · lobby (host/join) · procedural
+random maps (`G` in setup, editor and training) · LAN multiplayer through `net/` · eight power-ups (local boost, global rush, sticky puddle, life, bomb,
 shield, ghost, lightning) replicated in snapshots · hot-potato mode (contact explodes) · evolutionary training of neural
 drivers in-game (`T` from setup), with generations, saved networks, champion replays and a live
 network-activation preview (champion vs rivals in red, live power-ups, speed/kills/lives stats) ·
 two perceptions (7 road inputs / 14 with power-ups) and four goals (normal, killing, safe, close) ·
-trained bots raceable from setup (`BOTS` row) · best-of-3/5 series with a random
+trained bots raceable from setup (`BOTS` count + `BOT BRAIN` network picker) · best-of-3/5 series with a random
 map each round · standings panel with lives and position · skid marks and tyre smoke driven by
 lateral slip · baked track surface and cached 36-frame car rotations.
 

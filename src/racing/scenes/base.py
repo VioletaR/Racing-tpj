@@ -27,3 +27,31 @@ def draw_centered(
 ) -> None:
     rendered = font.render(text, True, color)
     surface.blit(rendered, rendered.get_rect(center=(surface.get_width() // 2, y)))
+
+
+# Shared menu feedback sets: any scene can classify a key without owning bindings.
+MENU_MOVE_KEYS = frozenset(
+    (
+        pygame.K_UP,
+        pygame.K_DOWN,
+        pygame.K_LEFT,
+        pygame.K_RIGHT,
+        pygame.K_w,
+        pygame.K_a,
+        pygame.K_s,
+        pygame.K_d,
+    )
+)
+MENU_SELECT_KEYS = frozenset(
+    (
+        pygame.K_RETURN,
+        pygame.K_KP_ENTER,
+        pygame.K_SPACE,
+        pygame.K_g,
+        pygame.K_t,
+        pygame.K_n,
+        pygame.K_r,
+        pygame.K_v,
+    )
+)
+MENU_BACK_KEYS = frozenset((pygame.K_ESCAPE, pygame.K_BACKSPACE, pygame.K_c))

@@ -24,7 +24,13 @@ from racing.render.effects import Effects
 from racing.render.hud import Hud
 from racing.render.network_panel import NetworkPanel
 from racing.render.renderer import Renderer
-from racing.scenes.base import draw_centered
+from racing.scenes.base import (
+    MENU_BACK_KEYS,
+    MENU_MOVE_KEYS,
+    MENU_SELECT_KEYS,
+    draw_centered,
+)
+from racing.scenes.preview import ChampionPreviewScene
 
 if TYPE_CHECKING:
     from racing.app import Game
@@ -81,6 +87,16 @@ class TrainingSetupScene:
         return files[-1], loaded[2]
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            audio = getattr(self._game, "audio", None)
+            if audio is not None:
+                if event.key in MENU_MOVE_KEYS:
+                    audio.ui_move()
+                elif event.key in MENU_SELECT_KEYS:
+                    audio.ui_select()
+                elif event.key in MENU_BACK_KEYS:
+                    audio.ui_back()
+
         if event.type != pygame.KEYDOWN:
             return
         if event.key == pygame.K_ESCAPE:
@@ -95,6 +111,8 @@ class TrainingSetupScene:
             self._adjust(-1)
         elif event.key in (pygame.K_RIGHT, pygame.K_d):
             self._adjust(1)
+        elif event.key == pygame.K_g:
+            self._add_random_maps()
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self._start()
 
@@ -179,11 +197,19 @@ class TrainingSetupScene:
         draw_centered(surface, "score = " + _score_formula(self._goal), self._small, 532, MUTED)
         draw_centered(
             surface,
-            "UP/DOWN select    LEFT/RIGHT change    ENTER train    ESC back",
+            "UP/DOWN select    LEFT/RIGHT change    G add random maps    ENTER train    ESC back",
             self._small,
             surface.get_height() - 60,
             MUTED,
         )
+
+    def _add_random_maps(self) -> None:
+        from racing.world.generator import generate_track
+
+        taken = sum(1 for track in self._game.tracks if track.name.startswith("Random Circuit"))
+        for index in range(4):
+            name = f"Random Circuit {taken + index + 1}"
+            self._game.add_track(generate_track(name=name))
 
     def _start(self) -> None:
         random_maps = self._map_index >= len(self._game.tracks)
@@ -412,8 +438,6 @@ class TrainingResultsScene:
 
     def _watch(self) -> None:
         summary = self._trainer.summaries[-1]
-        from racing.scenes.preview import ChampionPreviewScene
-
         recording = {
             "track": summary.track_name,
             "fps": 30.0,

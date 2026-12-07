@@ -9,6 +9,7 @@ Three modes share the same presentation:
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import pygame
@@ -33,7 +34,7 @@ from racing.core.intent import Intent
 from racing.entities.brain import Brain
 from racing.entities.brain import Brain as DriverBrain
 from racing.entities.car import RESPAWNING
-from racing.gameplay.race import RACING, Race, RaceEntry
+from racing.gameplay.race import COUNTDOWN, RACING, Race, RaceEntry
 from racing.net.match import host_race, read_series, read_start, series_payload
 from racing.net.session import ClientSession, HostSession
 from racing.render.effects import Effects
@@ -56,7 +57,7 @@ def build_local_entries(game: Game) -> list[RaceEntry]:
         RaceEntry(label=f"P{slot + 1}", palette=PALETTES[order % len(PALETTES)])
         for order, slot in enumerate(active)
     ]
-    trained = game.newest_network()
+    trained = game.bots_network()
     if trained is None:
         return entries
     room = len(game.track.spawns) - len(entries)
@@ -106,6 +107,7 @@ class RaceScene:
         self._paused = False
         self._finish_timer = 0.0
         self._awaiting_start = True
+        self._countdown_tick = 4
         self._recorded = False
         self._lost_for = 0.0
         self._last_states: dict[int, str] = {car.car_id: car.state for car in self._race.cars}
@@ -137,7 +139,7 @@ class RaceScene:
             brains = {0: KeyboardBrain(scheme)}
         else:
             brains = {int(self._session.car_id or 0): KeyboardBrain(scheme)}
-        trained = self._game.newest_network()
+        trained = self._game.bots_network()
         if trained is not None:
             genome, layers = trained
             bots = bot_brains(self._race, genome, layers)
@@ -154,6 +156,9 @@ class RaceScene:
         return isinstance(self._session, ClientSession)
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_m:
+            self._game.audio.toggle_mute()
+            return
         command = event_command(event, MENU)
         if command is Command.QUIT:
             self._leave()
@@ -167,11 +172,16 @@ class RaceScene:
             return  # clients follow the host; ESC is the only local command
         if command is Command.PAUSE:
             self._paused = not self._paused
+            if self._paused:
+                self._game.audio.stop_engine()
+            else:
+                self._game.audio.play("ui_select", 0.5)
         elif command is Command.RESTART:
             self._game.change_scene(RaceScene(self._game))
 
     def update(self, dt: float) -> None:
         if self._paused:
+            self._game.audio.stop_engine()
             return
         intents = {car_id: brain.control() for car_id, brain in self._brains.items()}
         if isinstance(self._session, HostSession):
@@ -190,8 +200,10 @@ class RaceScene:
 
         self._effects.update(dt, self._race.cars)
         self._renderer.tick(dt)
+        self._update_sound()
         if self._awaiting_start and self._race.phase_name == RACING:
             self._awaiting_start = False
+            self._game.audio.play("go", 0.8)
             self._notify("GO!")
         self._consume_events()
         self._expire_messages(dt)
@@ -199,6 +211,22 @@ class RaceScene:
             self._finish_timer += dt
             if self._finish_timer >= self._rules.finish_freeze:
                 self._to_results()
+
+    def _update_sound(self) -> None:
+        audio = self._game.audio
+        if self._race.is_over:
+            audio.stop_engine()
+            return
+        if self._race.phase_name == COUNTDOWN:
+            tick = math.ceil(self._race.countdown_remaining)
+            if tick != self._countdown_tick and 0 < tick <= 3:
+                self._countdown_tick = tick
+                audio.play("countdown", 0.7)
+        leader = self._race.leader()
+        if leader is None:
+            audio.stop_engine()
+            return
+        audio.engine(abs(leader.body.forward_speed) / leader.tuning.max_speed)
 
     def _update_client(self, dt: float, intent: Intent | None) -> bool:
         """Follow the host; return False when the scene changed underneath us."""
@@ -248,6 +276,12 @@ class RaceScene:
             )
 
     def _hud_note(self) -> str | None:
+        note = self._hud_mode_note()
+        if self._game.audio.muted:
+            return f"{note}   MUTED (F2)" if note else "MUTED (F2)"
+        return note
+
+    def _hud_mode_note(self) -> str | None:
         mode = "HOT POTATO" if self._race.hot_potato else None
         if self._is_host:
             host = self._session
@@ -311,11 +345,14 @@ class RaceScene:
         self._game.change_scene(SetupScene(self._game))
 
     def _consume_events(self) -> None:
+        audio = self._game.audio
         for event in self._bus.drain():
             if isinstance(event, LapCompleted):
+                audio.play("lap", 0.65)
                 self._notify(f"{self._label(event.car_id)}  LAP {event.lap}")
             elif isinstance(event, CarCrashed):
                 car = self._race.car(event.car_id)
+                audio.crash(event.reason)
                 if event.reason in ("bomb", "hot-potato"):
                     self._effects.explode(car.position)
                 what = {
@@ -325,14 +362,20 @@ class RaceScene:
                 }.get(event.reason, "CRASHED")
                 self._notify(f"{car.label}  {what}")
             elif isinstance(event, PowerUpCollected):
+                audio.pickup(event.kind)
                 self._notify(f"{self._label(event.car_id)}  {event.kind.upper()}")
             elif isinstance(event, ShieldBlocked):
+                audio.play("pickup_shield", 0.7)
                 self._notify(f"{self._label(event.car_id)}  SHIELD BLOCKED")
             elif isinstance(event, CarBombed):
+                audio.play("explosion", 0.85)
                 self._notify(f"{self._label(event.car_id)}  BOMBED")
             elif isinstance(event, CarEliminated):
+                audio.play("explosion", 0.8)
                 self._notify(f"{self._label(event.car_id)}  ELIMINATED")
             elif isinstance(event, RaceFinished) and event.ranking:
+                audio.play("finish", 0.85)
+                audio.stop_engine()
                 winner = self._race.entries[event.ranking[0]].label
                 if self._game.series is not None and not self._recorded:
                     self._game.series.record_win(winner)

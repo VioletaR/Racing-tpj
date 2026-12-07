@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING
 import pygame
 
 from racing.config import settings
-from racing.scenes.base import draw_centered
+from racing.scenes.base import (
+    MENU_BACK_KEYS,
+    MENU_MOVE_KEYS,
+    MENU_SELECT_KEYS,
+    draw_centered,
+)
 
 if TYPE_CHECKING:
     from racing.app import Game
@@ -22,7 +27,8 @@ SERIES_ROW = 1
 MODE_ROW = 2
 NETWORK_ROW = 3
 BOTS_ROW = 4
-FIRST_PLAYER_ROW = 5
+BOT_NET_ROW = 5
+FIRST_PLAYER_ROW = 6
 
 SERIES_LABELS = {1: "SINGLE RACE", 3: "BEST OF 3", 5: "BEST OF 5"}
 MODE_LABELS = {False: "NORMAL", True: "HOT POTATO"}
@@ -50,6 +56,16 @@ class SetupScene:
         return self._game.network_mode != "off"
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            audio = getattr(self._game, "audio", None)
+            if audio is not None:
+                if event.key in MENU_MOVE_KEYS:
+                    audio.ui_move()
+                elif event.key in MENU_SELECT_KEYS:
+                    audio.ui_select()
+                elif event.key in MENU_BACK_KEYS:
+                    audio.ui_back()
+
         if event.type != pygame.KEYDOWN:
             return
         if event.key in (pygame.K_ESCAPE, pygame.K_q):
@@ -76,6 +92,8 @@ class SetupScene:
             from racing.scenes.training import TrainingSetupScene
 
             self._game.change_scene(TrainingSetupScene(self._game))
+        elif event.key == pygame.K_g:
+            self._random_map()
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             self._start_race()
 
@@ -90,31 +108,38 @@ class SetupScene:
             surface,
             TRACK_ROW,
             "TRACK",
-            "RANDOM EACH ROUND" if self._series_mode else self._game.track.name,
-            140,
+            self._track_row_value(),
+            130,
             note=None
-            if self._series_mode
+            if self._series_mode or self._game.random_map
             else f"{self._game.track_index + 1}/{len(self._game.tracks)}",
         )
         self._draw_choice_row(
-            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 190
+            surface, SERIES_ROW, "SERIES", SERIES_LABELS[self._game.series_best_of], 172
         )
-        self._draw_choice_row(surface, MODE_ROW, "MODE", MODE_LABELS[self._game.hot_potato], 240)
+        self._draw_choice_row(surface, MODE_ROW, "MODE", MODE_LABELS[self._game.hot_potato], 214)
         self._draw_choice_row(
-            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 290
+            surface, NETWORK_ROW, "NETWORK", NETWORK_LABELS[self._game.network_mode], 256
         )
         bots_value = str(self._game.bots) if self._has_network and not self._networked else "OFF"
-        self._draw_choice_row(surface, BOTS_ROW, "BOTS", bots_value, 340)
+        self._draw_choice_row(surface, BOTS_ROW, "BOTS", bots_value, 298)
+        self._draw_choice_row(
+            surface,
+            BOT_NET_ROW,
+            "BOT BRAIN",
+            self._game.bot_network_label(),
+            340,
+        )
         if not self._has_network:
             hint = self._small.render("train a driver first (T)", True, MUTED)
-            surface.blit(hint, (surface.get_width() - 300, 348))
+            surface.blit(hint, (surface.get_width() - 300, 346))
 
         if self._networked:
-            self._draw_player_row(surface, self._local_slot, 395)
+            self._draw_player_row(surface, self._local_slot, 392)
             self._draw_network_note(surface)
         else:
             for index in range(self._game.lineup.max_players):
-                self._draw_player_row(surface, index, 395 + index * 46)
+                self._draw_player_row(surface, index, 392 + index * 42)
 
         draw_centered(
             surface,
@@ -125,7 +150,7 @@ class SetupScene:
         )
         draw_centered(
             surface,
-            "M new map    T train a driver    ENTER start    ESC back",
+            "G random map    M edit map    T train    ENTER start    ESC back",
             self._small,
             surface.get_height() - 52,
             MUTED,
@@ -165,21 +190,21 @@ class SetupScene:
             surface,
             "NETWORK RACE — you are P1, C changes your keys",
             self._value,
-            452,
+            442,
             TEXT,
         )
         draw_centered(
             surface,
             "the other machines join as P2-P4 with their own controls",
             self._small,
-            488,
+            474,
             MUTED,
         )
         draw_centered(
             surface,
             "client machines: SETUP / NETWORK / JOIN",
             self._small,
-            520,
+            502,
             MUTED,
         )
 
@@ -215,10 +240,25 @@ class SetupScene:
             self._game.cycle_mode()
         elif self._selection == BOTS_ROW and self._has_network and not self._networked:
             self._game.cycle_bots(step)
+        elif self._selection == BOT_NET_ROW and self._has_network:
+            self._game.select_bot_network(step)
         elif self._selection == SERIES_ROW:
             self._game.cycle_series(step)
         elif self._selection == TRACK_ROW and not self._series_mode:
-            self._game.select_track(self._game.track_index + step)
+            self._game.cycle_track(step)
+
+    def _track_row_value(self) -> str:
+        if self._series_mode:
+            return "RANDOM EACH ROUND"
+        if self._game.random_map:
+            return "RANDOM EACH RACE"
+        return self._game.track.name
+
+    def _random_map(self) -> None:
+        from racing.world.generator import generate_track
+
+        track = generate_track(name="Random Circuit")
+        self._game.select_track(self._game.add_generated_track(track))
 
     def _open_controls(self) -> None:
         if self._networked:
@@ -249,6 +289,8 @@ class SetupScene:
             self._game.start_series(self._game.series_best_of)
         else:
             self._game.series = None
+            if self._game.random_map:
+                self._game.pick_random_map()
         from racing.scenes.race import RaceScene
 
         self._game.change_scene(RaceScene(self._game))

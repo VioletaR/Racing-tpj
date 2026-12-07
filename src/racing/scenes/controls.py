@@ -8,7 +8,12 @@ import pygame
 
 from racing.config import settings
 from racing.controls.commands import DRIVING_COMMANDS, Command
-from racing.scenes.base import draw_centered
+from racing.scenes.base import (
+    MENU_BACK_KEYS,
+    MENU_MOVE_KEYS,
+    MENU_SELECT_KEYS,
+    draw_centered,
+)
 
 if TYPE_CHECKING:
     from racing.app import Game
@@ -42,6 +47,15 @@ class ControlsScene:
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
+        audio = getattr(self._game, "audio", None)
+        if audio is not None:
+            if event.key in MENU_MOVE_KEYS:
+                audio.ui_move()
+            elif event.key in MENU_SELECT_KEYS:
+                audio.ui_select()
+            elif event.key in MENU_BACK_KEYS:
+                audio.ui_back()
+
         if self._listening:
             self._capture(event.key)
             return

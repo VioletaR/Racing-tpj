@@ -1,7 +1,7 @@
 import random
 
 from racing.ai.network import LAYERS, Network, genome_size, random_genome
-from racing.ai.preview import OUTPUT_LABELS, frame_inputs, observe
+from racing.ai.preview import OUTPUT_LABELS, frame_inputs, normalise_frames, observe
 
 
 def frame(inputs: list[float]) -> list[float]:
@@ -56,3 +56,21 @@ def test_a_dict_frame_gives_its_stored_inputs():
 def test_a_dict_frame_without_inputs_has_no_activation():
     network = Network(random_genome(random.Random(10)))
     assert observe(network, {"cars": [[0.0, 0.0, 0.0]]}) is None
+
+
+def test_old_list_frames_are_upgraded_to_single_car_frames():
+    frames = normalise_frames([[10.0, 20.0, 0.5, *([0.25] * 7)], "junk", [1.0, 2.0]])
+    assert len(frames) == 1
+    assert frames[0]["cars"] == [[10.0, 20.0, 0.5]]
+    assert frames[0]["inputs"] == [0.25] * 7
+
+
+def test_new_frames_pass_through_untouched():
+    frame = {"cars": [[1.0, 2.0, 0.0], [3.0, 4.0, 0.1]], "kills": 2}
+    assert normalise_frames([frame]) == [frame]
+
+
+def test_an_old_frame_without_inputs_still_plays():
+    frames = normalise_frames([[5.0, 6.0, 0.0]])
+    assert frames[0]["cars"] == [[5.0, 6.0, 0.0]]
+    assert "inputs" not in frames[0]

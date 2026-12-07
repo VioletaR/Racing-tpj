@@ -70,6 +70,10 @@ class LobbyScene:
         if event.type != pygame.KEYDOWN:
             return
         if event.key == pygame.K_ESCAPE:
+            self._game.audio.ui_back()
+        else:
+            self._game.audio.ui_select()
+        if event.key == pygame.K_ESCAPE:
             if self._mode == "join" and self._manual and self._client is None:
                 self._manual = False
                 return
@@ -261,6 +265,8 @@ class LobbyScene:
             self._game.start_series(self._game.series_best_of)
         else:
             self._game.series = None
+            if self._game.random_map:
+                self._game.pick_random_map()
         entries = self._host_entries(len(host.players))
         race = host_race(self._game, self._game.track, entries, RaceRules())
         self._close_beacon()

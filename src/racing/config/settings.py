@@ -47,6 +47,11 @@ def recordings_dir() -> Path:
     return assets_root().parent / "saved_recordings"
 
 
+def sounds_dir() -> Path:
+    """Generated WAV cues (scripts/gen_sounds.py writes these)."""
+    return assets_root() / "sounds"
+
+
 def controls_path() -> Path:
     """Where per-player key bindings are remembered between sessions."""
     return assets_root().parent / "controls.json"

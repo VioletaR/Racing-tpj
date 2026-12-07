@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from racing.ai.network import LAYERS, Network
-from racing.ai.preview import observe
+from racing.ai.preview import normalise_frames, observe
 from racing.config import settings
 from racing.config.tuning import CameraTuning, PowerUpTuning
 from racing.core.events import EventBus
@@ -23,7 +23,12 @@ from racing.gameplay.powerups import PowerUps, Puddle
 from racing.render.network_panel import NetworkPanel
 from racing.render.powerups import PowerUpView
 from racing.render.sprites import CarAtlas
-from racing.scenes.base import draw_centered
+from racing.scenes.base import (
+    MENU_BACK_KEYS,
+    MENU_MOVE_KEYS,
+    MENU_SELECT_KEYS,
+    draw_centered,
+)
 from racing.world.camera import Camera
 
 if TYPE_CHECKING:
@@ -54,7 +59,7 @@ class ChampionPreviewScene:
         layers: tuple[int, ...] = LAYERS,
     ) -> None:
         self._game = game
-        self._frames = [frame for frame in recording.get("frames") or [] if isinstance(frame, dict)]
+        self._frames = normalise_frames(recording.get("frames") or [])
         self._fps = float(recording.get("fps") or 30.0)
         self._title_text = title
         self._score = score
@@ -111,6 +116,15 @@ class ChampionPreviewScene:
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
+        audio = getattr(self._game, "audio", None)
+        if audio is not None:
+            if event.key in MENU_MOVE_KEYS:
+                audio.ui_move()
+            elif event.key in MENU_SELECT_KEYS:
+                audio.ui_select()
+            elif event.key in MENU_BACK_KEYS:
+                audio.ui_back()
+
         if event.key == pygame.K_ESCAPE:
             self._back()
         elif event.key == pygame.K_SPACE:

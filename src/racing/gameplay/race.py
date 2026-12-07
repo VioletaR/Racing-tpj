@@ -430,7 +430,8 @@ class Race:
     def _end_race(self) -> None:
         if self.phase.state == FINISHED:
             return
-        self.phase.handle("finish")
+        if not self.phase.handle("finish"):
+            return  # not racing yet (countdown): no result to publish
         self.bus.publish(RaceFinished(tuple(self.ranking()), self.elapsed))
 
     def _rank_key(self, car: Car) -> tuple[bool, bool, float, float]:

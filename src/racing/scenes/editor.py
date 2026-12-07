@@ -70,6 +70,13 @@ class EditorScene:
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN:
+            audio = self._game.audio
+            if event.key in (pygame.K_g, pygame.K_s):
+                audio.ui_select()
+            elif event.key in (pygame.K_c, pygame.K_ESCAPE):
+                audio.ui_back()
+            else:
+                audio.ui_move()
             self._handle_key(event)
         elif event.type == pygame.MOUSEBUTTONDOWN:
             self._handle_click(event)
@@ -99,8 +106,18 @@ class EditorScene:
         elif event.key == pygame.K_c:
             self._draft.clear()
             self._message = "cleared"
+        elif event.key == pygame.K_g:
+            self._generate()
+            self._message = "generated a random circuit — S saves it"
         elif event.key == pygame.K_BACKSPACE:
             self._undo_last()
+
+    def _generate(self) -> None:
+        from racing.world.generator import random_draft
+
+        generated = random_draft(name=self._draft.name)
+        self._draft.control_points = list(generated.control_points)
+        self._draft.obstacles = set(generated.obstacles)
 
     def _handle_name_key(self, event: pygame.event.Event) -> None:
         if event.key == pygame.K_ESCAPE:
@@ -253,6 +270,7 @@ class EditorScene:
             ("TAB   switch mode", TEXT),
             ("N     rename", TEXT),
             ("S     save and play", TEXT),
+            ("G     random circuit", TEXT),
             ("C     clear", TEXT),
             ("ESC   back", TEXT),
         ]

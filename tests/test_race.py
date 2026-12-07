@@ -293,3 +293,10 @@ def test_a_malformed_snapshot_is_ignored_not_trusted():
     assert replica.phase_name == COUNTDOWN
     assert replica.elapsed == 0.0
     assert replica.car(0).position == replica.track.spawn(0).position
+
+
+def test_ending_a_race_during_the_countdown_does_nothing():
+    race = make_race(rules=RaceRules(countdown=3.0))
+    race._end_race()
+    assert race.phase_name == COUNTDOWN
+    assert race.bus.drain() == []

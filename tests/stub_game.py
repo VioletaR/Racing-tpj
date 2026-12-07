@@ -13,7 +13,10 @@ class StubGame:
         self.lineup = Lineup()
         self.network = network
 
-    def newest_network(self):
+    def bots_network(self):
         if self.network is None:
             return None
         return self.network, LAYERS
+
+    def newest_network(self):
+        return self.bots_network()

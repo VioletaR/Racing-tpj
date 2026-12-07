@@ -57,7 +57,8 @@ A key can only belong to one active player, keys used by the menus (`ESC`, `ENTE
 `R`) are reserved, and conflicts are refused with a message naming the owner. Bindings are saved to
 `controls.json` and reloaded next launch, so you only set them up once.
 
-In race: `P` pause · `R` restart · `F1` debug overlay · `ESC` back to setup.
+In race: `P` pause · `R` restart · `M` mute · `F1` debug overlay · `ESC` back to setup. `F2` mutes
+from any screen.
 
 ## Series
 
@@ -71,10 +72,17 @@ starts the next round, `R` starts a fresh series, `ESC` goes back to setup.
 ## Racing against bots
 
 Once a driver has been trained, the race setup's `BOTS` row lets you race against it: `0` to `3`
-neural drivers fill the remaining grid slots (`BOT1`, `BOT2`, …) using the most recently saved
-network. Bots get the same rules as everyone — power-ups, lives, hot-potato mode — and appear in
-the standings like any car. `BOTS` shows `OFF` until a network exists; press `T` to train one. This
-is a local-play feature: in a network match the grid is the players who joined.
+neural drivers fill the remaining grid slots (`BOT1`, `BOT2`, …). Bots get the same rules as
+everyone — power-ups, lives, hot-potato mode — and appear in the standings like any car. `BOTS`
+shows `OFF` until a network exists; press `T` to train one. This is a local-play feature: in a
+network match the grid is the players who joined.
+
+**Which driver the bots use.** The `BOT BRAIN` row picks it from every network saved in
+`saved_networks/`: `NEWEST` (the default) always loads the most recent generation, and `LEFT`/`RIGHT`
+step through the older ones, wrapping around. The selection is remembered for the session, not
+written to disk, so each launch starts on the newest driver — save the one you like by noting its
+generation number in the filename (`gen_004.json`, …). The row also tells you when the folder is
+empty (`OFF (no trained drivers)`).
 
 ![Racing two trained bots](docs/bots.png)
 
@@ -217,6 +225,35 @@ use to judge the champion.
 
 ![Random maps, generation by generation](docs/training_random.png)
 
+## Sound
+
+All sound is synthesised from scratch — the repository ships no recorded audio. `scripts/gen_sounds.py`
+builds the WAV files in `assets/sounds/`:
+
+| Cue | When |
+| --- | --- |
+| `countdown`, `go` | the 3-2-1 before a race |
+| `lap`, `finish` | crossing the line, winning |
+| `crash`, `explosion` | hitting a wall, off-screen, bombs, hot-potato |
+| `pickup`, `pickup_power`, `pickup_shield`, `pickup_ghost`, `life` | the eight power-up kinds |
+| `engine_0` … `engine_5` | the car engine: six pitch variants of one recorded engine loop, picked in steps by the leader's speed and crossfaded between bands |
+| `ui_move`, `ui_select`, `ui_back` | menu navigation |
+
+The engine is the one part that is not synthesised: it comes from **“Car Accelerating2”** by
+**enric592** on [Freesound](https://freesound.org/people/enric592/sounds/185726/) — a car motor
+accelerating in a car park — licensed **CC-BY 4.0**. The steadiest second of the take is
+pitch-shifted into six bands, so the car's note climbs in six steps as it accelerates; each loop's
+seam is crossfaded so it repeats without a click. If you redistribute the game, the attribution
+line is *“Car Accelerating2 by enric592, freesound.org/s/185726/, licensed CC BY 4.0”* — it is also
+recorded in [assets/sounds/CREDITS.md](assets/sounds/CREDITS.md).
+
+The mixer is asked for a small mono format before `pygame.init()`, and if no audio device exists the
+game starts silently — audio is presentation only, so no rule ever reads it.
+
+`M` mutes during a race (the HUD shows `MUTED`), `F2` toggles from any screen. To change a non-engine cue, edit
+`src/racing/audio/synth.py` and rerun `uv run python scripts/gen_sounds.py`. To rebuild the engine
+loops from the recorded source, run `uv run python scripts/make_engine_loops.py`.
+
 ## Multiplayer (LAN)
 
 Setup has a `NETWORK` row. A host chooses `HOST`; its lobby announces the game on the local network
@@ -256,13 +293,16 @@ src/racing/
   core/           Vec2, FSM, event bus, Intent
   entities/       Car (body + lives + behaviour FSM), Brain protocol
   physics/        arcade integration, collision detection and resolution
-  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder, camera
+  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder,
+                  procedural generator, camera
   gameplay/       race rules (laps, lives, elimination, finish), power-ups, best-of-N series
   controls/       key bindings and player schemes, lineup, keyboard driver
+  audio/          synth.py (procedural WAV cues), audio.py (mixer, engine loop, mute)
   render/         renderer, baked track surface, sprite atlas, HUD, effects
 assets/
   sprites/        NES car atlas (4 palettes, 9 rotations per quadrant)
   tracks/         bundled tracks (ring, oval, dumbbell) — shipped data
+  sounds/         generated WAV cues (scripts/gen_sounds.py)
 saved_tracks/     maps created in the editor (your data, never overwritten by tooling)
 controls.json     your key bindings, written by the controls screen
 ```
@@ -270,6 +310,33 @@ controls.json     your key bindings, written by the controls screen
 The dependency direction is one-way (`core` → `world`/`physics` → `entities` → `gameplay` →
 `controls`/`render` → `scenes` → `app`); nothing below `scenes` imports pygame. See
 [GUIDELINES.md](GUIDELINES.md) for the rules this code is held to.
+
+## Random maps
+
+Generated circuits are available in three places:
+
+- **Race setup** — press `G`: a fresh circuit is built and selected immediately. Generated maps are
+  **session-only**: they are never written to `saved_tracks/`, and there is only ever one generated
+  slot — pressing `G` again replaces it rather than piling up `Random Circuit 1, 2, 3…`.
+- **Map editor** — press `G`: the current draft is replaced with a generated circuit you can reshape
+  and then keep with `S`, which saves it to `saved_tracks/` like any hand-drawn map. Saving is the
+  only way a generated circuit reaches the disk.
+- **Training setup** — press `G`: four generated circuits join the pool, so `MAP: RANDOM EACH
+  GENERATION` keeps drawing fresh tracks instead of the same bundled ones.
+
+A generated circuit is a polar spline loop, `r(θ) = base · (1 + Σ aₖ·cos(kθ + φₖ))` with a couple of
+random harmonics, sampled into 12–18 waypoints and pushed through the same builder the editor uses.
+Because `r(θ) > 0` the loop never crosses itself; layouts shorter than 2.2 kpx or with a waypoint too
+close to the wall are rejected and regenerated. Blocks are placed along the lap, off the racing line.
+
+![Four generated circuits](docs/random_circuits.png)
+
+Each map is a smooth loop with one to three blocks. If you want hairpins or crossings, generate one
+and edit it — the waypoints are ordinary editor points.
+
+The race setup's `TRACK` row also ends with a **`RANDOM`** entry: pick it and every race draws a
+different map (never the same one twice in a row), including the session's generated circuit. When a
+series is selected the row shows `RANDOM EACH ROUND` instead, which is the same idea per round.
 
 ## Regenerating the tracks
 
