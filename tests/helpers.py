@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import math
+import shutil
+from pathlib import Path
 
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import EventBus
 from racing.core.vec2 import Vec2
-from racing.gameplay.race import RACING, Race, RaceEntry
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import RACING, RaceEntry
 from racing.world.loader import build_track
 from racing.world.track import Track
 from racing.world.track_builder import TrackDraft, build_payload
@@ -79,3 +82,15 @@ def drive_forward(race: Race, car_index: int, distance: float) -> None:
         car.body.velocity = Vec2()
         race.update(1.0 / 60.0, {})
         remaining -= step
+
+
+def full_sound_folder(tmp_path) -> Path:
+    """Synthesised cues plus the shipped engine loops: a complete sounds folder."""
+    from racing.audio.audio import ENGINE_BANDS
+    from racing.audio.synth import write_sounds
+    from racing.config import settings
+
+    write_sounds(tmp_path)
+    for band in ENGINE_BANDS:
+        shutil.copy(settings.sounds_dir() / f"{band}.wav", tmp_path / f"{band}.wav")
+    return tmp_path

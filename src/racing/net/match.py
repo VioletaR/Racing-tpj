@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING, Any
 
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import EventBus
-from racing.gameplay.race import Race, RaceEntry
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import RaceEntry
 from racing.gameplay.series import SERIES_LENGTHS, Series
-from racing.net.session import HostSession
+from racing.net.host_session import HostSession
 
 if TYPE_CHECKING:
     from racing.app import Game

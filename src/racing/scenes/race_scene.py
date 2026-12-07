@@ -20,7 +20,8 @@ from racing.controls.keyboard import KeyboardBrain
 from racing.core.events import EventBus
 from racing.entities.brain import Brain
 from racing.entities.brain import Brain as DriverBrain
-from racing.gameplay.race import COUNTDOWN, RACING, Race
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import COUNTDOWN, RACING
 from racing.render.effects import Effects
 from racing.render.hud import Hud
 from racing.render.renderer import Renderer
@@ -30,7 +31,8 @@ from racing.scenes.race_presentation import RacePresentationMixin
 
 if TYPE_CHECKING:
     from racing.app import Game
-    from racing.net.session import ClientSession, HostSession
+    from racing.net.client_session import ClientSession
+    from racing.net.host_session import HostSession
 
 
 class RaceScene(RacePresentationMixin, RaceNetworkMixin):
@@ -129,7 +131,7 @@ class RaceScene(RacePresentationMixin, RaceNetworkMixin):
 
         self._effects.update(dt, self._race.cars)
         self._renderer.tick(dt)
-        self._update_sound()
+        self._update_sound(dt)
         if self._awaiting_start and self._race.phase_name == RACING:
             self._awaiting_start = False
             self._game.audio.play("go", 0.8)
@@ -141,7 +143,7 @@ class RaceScene(RacePresentationMixin, RaceNetworkMixin):
             if self._finish_timer >= self._rules.finish_freeze:
                 self._to_results()
 
-    def _update_sound(self) -> None:
+    def _update_sound(self, dt: float) -> None:
         audio = self._game.audio
         if self._race.is_over:
             audio.stop_engine()
@@ -155,4 +157,4 @@ class RaceScene(RacePresentationMixin, RaceNetworkMixin):
         if leader is None:
             audio.stop_engine()
             return
-        audio.engine(abs(leader.body.forward_speed) / leader.tuning.max_speed)
+        audio.engine(abs(leader.body.forward_speed) / leader.tuning.max_speed, dt)

@@ -5,7 +5,7 @@ from racing.core.events import PowerUpCollected
 from racing.core.intent import Intent
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, RESPAWNING
-from racing.gameplay.powerups import PowerUpKind
+from racing.gameplay.powerup_types import PowerUpKind
 from racing.net import protocol
 from racing.physics.body import Body, step_body
 from tests.helpers import advance_to_racing, make_race

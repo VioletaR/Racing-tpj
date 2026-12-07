@@ -4,8 +4,9 @@ import pytest
 
 from racing.config.tuning import RaceRules
 from racing.world.generator import MIN_LENGTH, generate_track, random_draft
+from racing.world.spline import COLUMNS, ROWS
 from racing.world.tilemap import Surface
-from racing.world.track_builder import COLUMNS, MIN_CONTROL_POINTS, ROWS
+from racing.world.track_builder import MIN_CONTROL_POINTS
 from tests.helpers import advance_to_racing, make_race
 
 FRAME = 1.0 / 60.0

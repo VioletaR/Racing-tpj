@@ -8,7 +8,8 @@ import pygame
 
 from racing.config.tuning import RaceRules
 from racing.entities.car import Car
-from racing.gameplay.race import COUNTDOWN, Race
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import COUNTDOWN
 
 TEXT = (238, 238, 238)
 MUTED = (150, 150, 160)

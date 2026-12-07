@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from racing.core.intent import Intent
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from racing.net.match import host_race, read_series, read_start, series_payload
-from racing.net.session import ClientSession, HostSession
 from racing.render.effects import Effects
 from racing.render.renderer import Renderer
 

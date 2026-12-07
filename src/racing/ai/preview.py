@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from racing.ai.network import INPUTS, Network
 
@@ -61,24 +60,3 @@ def observe(network: Network, frame: Sequence[float] | dict[str, object]) -> Act
 
 def _clamp(value: float) -> float:
     return max(-1.0, min(1.0, value))
-
-
-def normalise_frames(frames: Sequence[object]) -> list[dict[str, Any]]:
-    """Upgrade recordings made before replays carried rivals and power-ups.
-
-    Old frames are ``[x, y, heading, *inputs]`` lists of a solo run; they become
-    single-car frames so an old champion replay still plays (without rivals or
-    live power-ups, which were never recorded).
-    """
-    result: list[dict[str, Any]] = []
-    for frame in frames:
-        if isinstance(frame, dict):
-            result.append(frame)
-            continue
-        if not isinstance(frame, list) or len(frame) < 3:
-            continue
-        entry: dict[str, Any] = {"cars": [[frame[0], frame[1], frame[2]]]}
-        if len(frame) >= 3 + INPUTS:
-            entry["inputs"] = [float(value) for value in frame[3 : 3 + INPUTS]]
-        result.append(entry)
-    return result

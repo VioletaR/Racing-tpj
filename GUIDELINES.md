@@ -84,13 +84,13 @@ src/racing/
   scenes/            base.py (Scene protocol), title.py, controls.py
                      setup.py + setup_layout.py + setup_draw.py
                      editor.py + editor_draw.py
-                     race.py (compat facade) + race_scene.py + race_entries.py +
-                        race_networking.py + race_presentation.py
+                     race_scene.py + race_entries.py + race_networking.py +
+                        race_presentation.py
                      results.py + results_draw.py
                      preview.py + preview_draw.py
                      lobby.py + lobby_ui.py
-                     training.py (compat facade) + training_common.py + training_setup.py +
-                        training_run.py + training_results.py
+                     training_common.py + training_setup.py + training_run.py +
+                        training_results.py
   config/            settings.py (window, paths), tuning.py (car feel, rules, camera, effects,
                      power-ups)
   core/              vec2.py, fsm.py, events.py, intent.py
@@ -106,9 +106,9 @@ src/racing/
                      random maps), focus.py (camera target)
   controls/          commands.py (commands + schemes), lineup.py (players, per-key bindings,
                      persistence), keyboard.py
-  net/               protocol.py (versioned wire contract), session.py (compat facade) +
-                     session_common.py + host_session.py + client_session.py, discovery.py,
-                     address.py, match.py — the only place that touches sockets
+  net/               protocol.py (versioned wire contract), session_common.py + host_session.py +
+                     client_session.py, discovery.py, address.py, match.py — the only place that
+                     touches sockets
   ai/                network.py (7/14-input tanh net), track_field.py (road grid + rangefinders),
                      driver.py (Brain), evolution.py (breeding), trainer.py (generations),
                      heat.py (heat stats + lifecycle), fitness.py (goal scoring), recording.py
@@ -126,10 +126,6 @@ scripts/             gen_track.py (bundled tracks), gen_sounds.py (cues),
 assets/              sprites/, tracks/, sounds/ — shipped data, never imported as code
 saved_tracks/        maps written by the in-game editor: user data, outside assets/
 ```
-
-`scenes/race.py` and `scenes/training.py` are thin **compatibility facades**: they re-export the
-scene classes from their split modules so existing imports keep working. Prefer importing the
-specific module in new code.
 
 **G-S2 (MUST)** Dependencies point one way:
 `config`/`core` ← `world`/`physics` ← `entities` ← `gameplay` ← `controls`/`render` ← `scenes` ←

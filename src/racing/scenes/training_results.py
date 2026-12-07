@@ -27,15 +27,19 @@ class TrainingResultsScene:
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
+        audio = self._game.audio
         if event.key == pygame.K_ESCAPE:
+            audio.ui_back()
             from racing.scenes.setup import SetupScene
 
             self._game.change_scene(SetupScene(self._game))
         elif event.key == pygame.K_r:
+            audio.ui_select()
             from racing.scenes.training_setup import TrainingSetupScene
 
             self._game.change_scene(TrainingSetupScene(self._game))
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and self._trainer.summaries:
+            audio.ui_select()
             self._watch()
 
     def update(self, dt: float) -> None:

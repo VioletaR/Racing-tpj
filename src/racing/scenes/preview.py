@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 import pygame
 
 from racing.ai.network import LAYERS, Network
-from racing.ai.preview import normalise_frames
 from racing.config import settings
 from racing.config.tuning import CameraTuning, PowerUpTuning
 from racing.core.events import EventBus
@@ -43,7 +42,7 @@ class ChampionPreviewScene:
         layers: tuple[int, ...] = LAYERS,
     ) -> None:
         self._game = game
-        self._frames = normalise_frames(recording.get("frames") or [])
+        self._frames = [frame for frame in recording.get("frames") or [] if isinstance(frame, dict)]
         self._fps = float(recording.get("fps") or 30.0)
         self._title_text = title
         self._score = score
@@ -132,7 +131,8 @@ class ChampionPreviewScene:
         draw_preview(surface, self)
 
     def _back(self) -> None:
-        from racing.scenes.training import TrainingResultsScene, TrainingSetupScene
+        from racing.scenes.training_results import TrainingResultsScene
+        from racing.scenes.training_setup import TrainingSetupScene
 
         trainer = self._game.last_trainer
         if trainer is None:

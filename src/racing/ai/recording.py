@@ -17,7 +17,8 @@ from racing.ai.store import save_network, save_recording
 from racing.ai.track_field import RoadField
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import CarCrashed, CarEliminated, EventBus, PowerUpCollected
-from racing.gameplay.race import Race, RaceEntry
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import RaceEntry
 from racing.world.track import Track
 
 RECORD_EVERY = 2  # samples per second at 30 Hz

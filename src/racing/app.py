@@ -14,13 +14,14 @@ from racing.audio.audio import Audio
 from racing.config import settings
 from racing.controls.lineup import load_lineup, save_lineup
 from racing.gameplay.series import Series, choose_map, cycle_length
-from racing.net.session import ClientSession, HostSession
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from racing.scenes.base import Scene
 from racing.scenes.title import TitleScene
-from racing.track_select import GENERATED_PREFIX, TrackSelectMixin, cycle_choice
+from racing.track_select import TrackSelectMixin
 from racing.world.track import Track
 
-__all__ = ["GENERATED_PREFIX", "Game", "cycle_choice", "main"]
+__all__ = ["Game", "main"]
 
 
 class Game(TrackSelectMixin):

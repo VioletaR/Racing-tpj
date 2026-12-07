@@ -6,8 +6,9 @@ import pytest
 
 from racing.config.tuning import RaceRules
 from racing.core.intent import Intent
-from racing.gameplay.race import RaceEntry
-from racing.net.session import ClientSession, HostSession
+from racing.gameplay.race_types import RaceEntry
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from tests.helpers import make_race
 
 TIMEOUT = 2.0

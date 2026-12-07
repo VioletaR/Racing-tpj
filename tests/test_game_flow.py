@@ -12,9 +12,9 @@ from racing.app import Game
 from racing.scenes.controls import ControlsScene
 from racing.scenes.editor import EditorScene
 from racing.scenes.lobby import LobbyScene
-from racing.scenes.race import RaceScene
+from racing.scenes.race_scene import RaceScene
 from racing.scenes.setup import TRACK_ROW, SetupScene
-from racing.scenes.training import TrainingSetupScene
+from racing.scenes.training_setup import TrainingSetupScene
 
 FRAME = 1.0 / 60.0
 

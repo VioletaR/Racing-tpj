@@ -66,14 +66,19 @@ class TrainingRunScene:
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN:
             return
+        audio = self._game.audio
         if event.key == pygame.K_ESCAPE:
+            audio.ui_back()
             self._game.last_trainer = self._trainer
             self._game.change_scene(TrainingResultsScene(self._game, self._trainer))
         elif event.key in (pygame.K_LEFT, pygame.K_a):
+            audio.ui_move()
             self._speed = max(0, self._speed - 1)
         elif event.key in (pygame.K_RIGHT, pygame.K_d):
+            audio.ui_move()
             self._speed = min(len(SPEEDS) - 1, self._speed + 1)
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            audio.ui_select()
             self._skipping = True
 
     def update(self, dt: float) -> None:

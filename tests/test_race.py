@@ -10,7 +10,7 @@ from racing.core.events import (
 from racing.core.intent import Intent
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, RESPAWNING
-from racing.gameplay.race import COUNTDOWN, FINISHED, RACING
+from racing.gameplay.race_types import COUNTDOWN, FINISHED, RACING
 from tests.helpers import (
     advance_to_racing,
     drive_forward,

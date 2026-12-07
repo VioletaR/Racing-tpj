@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from racing.core.vec2 import Vec2
+from racing.world.spline import TILE, resample, sample_curve
 from racing.world.tilemap import SURFACE_BY_NAME, Surface, TileMap
 from racing.world.track import Spawn, Track
-from racing.world.track_builder import TILE, resample, sample_curve
 
 logger = logging.getLogger(__name__)
 

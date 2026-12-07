@@ -14,7 +14,8 @@ import json
 import math
 from pathlib import Path
 
-from racing.world.track_builder import TrackDraft, build_payload, obstacle_tile, sample_curve
+from racing.world.spline import obstacle_tile, sample_curve
+from racing.world.track_builder import TrackDraft, build_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "assets" / "tracks"

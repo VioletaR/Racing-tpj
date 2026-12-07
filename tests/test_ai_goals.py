@@ -5,12 +5,13 @@ import pytest
 from racing.ai.driver import NeuralDriver
 from racing.ai.evolution import EvolutionConfig
 from racing.ai.goals import CLOSE, GOALS, GOALS_BY_NAME, KILLING, NORMAL, SAFE
+from racing.ai.heat import CarStats
 from racing.ai.network import LAYERS_POWERUPS, Network, layers_for, perception_of, random_genome
 from racing.ai.track_field import RoadField
-from racing.ai.trainer import CarStats, Trainer
+from racing.ai.trainer import Trainer
 from racing.config.tuning import RaceRules
 from racing.core.vec2 import Vec2
-from racing.gameplay.powerups import Puddle
+from racing.gameplay.powerup_types import Puddle
 from tests.helpers import advance_to_racing, circle_track, make_race
 
 
@@ -131,7 +132,7 @@ def test_only_the_close_goal_rewards_proximity():
 
 
 def test_closeness_is_measured_per_car():
-    from racing.ai.trainer import Heat
+    from racing.ai.heat import Heat
 
     trainer = goal_trainer(CLOSE)
     race = make_race(track=trainer.track, rules=RaceRules(countdown=0.0), players=2)

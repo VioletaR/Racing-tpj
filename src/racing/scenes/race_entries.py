@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 from racing.ai.driver import NeuralDriver
 from racing.ai.network import Network
 from racing.ai.track_field import RoadField
-from racing.gameplay.race import Race, RaceEntry
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import RaceEntry
 
 if TYPE_CHECKING:
     from racing.app import Game

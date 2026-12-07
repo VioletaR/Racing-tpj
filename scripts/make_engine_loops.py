@@ -6,9 +6,9 @@ A 2.18 s take of a car motor accelerating in a shopping-mall car park; the
 project owner supplied the low-quality MP3 preview of it.
 
 Six pitch variants are derived from one steady window of that take, so the
-car's note climbs in six steps as it accelerates. For each ratio the window is
+car's note climbs in three steps (idle -> mid -> top). For each ratio the window is
 resampled to 22050 Hz mono, the loop seam is crossfaded and the peak normalised.
-Output: assets/sounds/engine_0.wav … engine_5.wav.
+Output: assets/sounds/engine_0.wav … engine_2.wav.
 
 Usage:
     uv run python scripts/make_engine_loops.py --source ~/Downloads/185726_2530925-lq.mp3
@@ -35,7 +35,7 @@ START_SECONDS = 0.40  # the steadiest second of the take
 LENGTH_SECONDS = 1.0
 CROSSFADE_SECONDS = 0.04
 PEAK = 0.85
-BAND_RATIOS = (0.55, 0.68, 0.82, 0.96, 1.10, 1.25)
+BAND_RATIOS = (0.55, 0.82, 1.25)
 
 
 def decode(path: Path) -> Path:

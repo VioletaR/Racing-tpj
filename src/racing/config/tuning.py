@@ -33,7 +33,6 @@ class RaceRules:
     countdown: float = 3.0  # s
     respawn_delay: float = 1.0  # s lost after crashing
     offscreen_grace: float = 2.5  # s off-screen before a life is lost
-    checkpoint_radius: float = 95.0  # px
     finish_freeze: float = 2.5  # s before the results screen
 
 

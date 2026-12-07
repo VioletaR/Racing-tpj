@@ -14,7 +14,8 @@ from racing.core.events import (
     ShieldBlocked,
 )
 from racing.entities.car import RESPAWNING
-from racing.net.session import ClientSession, HostSession
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from racing.scenes.base import draw_centered, draw_dim
 
 MESSAGE_TTL = 2.2

@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING
 import pygame
 
 from racing.controls.commands import MENU, Command, event_command
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from racing.net.match import host_race, read_start
-from racing.net.session import ClientSession, HostSession
 from racing.scenes.base import MENU_BACK_KEYS, MENU_MOVE_KEYS, MENU_SELECT_KEYS
 from racing.scenes.results_draw import draw_results
 
@@ -134,7 +135,7 @@ class ResultsScene:
         return race
 
     def _open_race(self, race: Race) -> None:
-        from racing.scenes.race import RaceScene
+        from racing.scenes.race_scene import RaceScene
 
         self._game.change_scene(RaceScene(self._game, race=race))
 

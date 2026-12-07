@@ -227,23 +227,29 @@ use to judge the champion.
 
 ## Sound
 
-All sound is synthesised from scratch — the repository ships no recorded audio. `scripts/gen_sounds.py`
-builds the WAV files in `assets/sounds/`:
+Most cues are synthesised from scratch (`scripts/gen_sounds.py` writes them); the engine loops are
+cut from a recorded take. Everything the game ships in `assets/sounds/` is reachable from a trigger in
+the code — the mapping is deliberately explicit:
 
 | Cue | When |
 | --- | --- |
 | `countdown`, `go` | the 3-2-1 before a race |
 | `lap`, `finish` | crossing the line, winning |
 | `crash`, `explosion` | hitting a wall, off-screen, bombs, hot-potato |
-| `pickup`, `pickup_power`, `pickup_shield`, `pickup_ghost`, `life` | the eight power-up kinds |
-| `engine_0` … `engine_5` | the car engine: six pitch variants of one recorded engine loop, picked in steps by the leader's speed and crossfaded between bands |
+| `pickup`, `pickup_power`, `pickup_shield`, `pickup_ghost`, `life` | the eight power-up kinds (speed/global/lightning → `pickup_power`, sticky/bomb → `pickup`) |
+| `engine_0` … `engine_2` | the car engine: three pitch variants (idle / mid / top) of one recorded engine loop, picked in steps by the leader's smoothed RPM and crossfaded between bands |
 | `ui_move`, `ui_select`, `ui_back` | menu navigation |
+
+`tests/test_audio.py::test_every_shipped_sound_has_a_trigger` parses the scenes plus the pickup,
+crash and engine maps and fails if any file in `assets/sounds/` stops being playable, so an asset
+cannot quietly become dead weight.
 
 The engine is the one part that is not synthesised: it comes from **“Car Accelerating2”** by
 **enric592** on [Freesound](https://freesound.org/people/enric592/sounds/185726/) — a car motor
 accelerating in a car park — licensed **CC-BY 4.0**. The steadiest second of the take is
-pitch-shifted into six bands, so the car's note climbs in six steps as it accelerates; each loop's
-seam is crossfaded so it repeats without a click. If you redistribute the game, the attribution
+pitch-shifted into three bands. The note follows the wheels through a 0.6 s lag, so a car that
+reaches top speed in half a second still sweeps audibly through all three bands instead of jumping
+straight to the top one; each loop's seam is crossfaded so it repeats without a click. If you redistribute the game, the attribution
 line is *“Car Accelerating2 by enric592, freesound.org/s/185726/, licensed CC BY 4.0”* — it is also
 recorded in [assets/sounds/CREDITS.md](assets/sounds/CREDITS.md).
 
@@ -294,9 +300,8 @@ Observer/Event Queue, Flyweight, Type Object, Component) are still wired in.
 src/racing/
   app.py          window, fixed-step loop, scene switching, shared services
   track_select.py live map list, RANDOM entry, baked-map cache (Game mixin)
-  scenes/         one module per screen plus its drawing helpers; race.py and training.py are
-                  compatibility facades over race_scene.py / training_setup.py / training_run.py /
-                  training_results.py
+  scenes/         one module per screen plus its drawing helpers: race_scene.py with
+                  race_entries/race_networking/race_presentation, training_setup/run/results
   config/         settings (window, paths) and tuning (car feel, rules, camera, effects)
   core/           Vec2, FSM, event bus, Intent
   entities/       Car (body + lives + behaviour FSM), Brain protocol

@@ -76,7 +76,7 @@ class SetupScene:
         elif event.key == pygame.K_c:
             self._open_controls()
         elif event.key == pygame.K_t:
-            from racing.scenes.training import TrainingSetupScene
+            from racing.scenes.training_setup import TrainingSetupScene
 
             self._game.change_scene(TrainingSetupScene(self._game))
         elif event.key == pygame.K_g:
@@ -150,6 +150,6 @@ class SetupScene:
             self._game.series = None
             if self._game.random_map:
                 self._game.pick_random_map()
-        from racing.scenes.race import RaceScene
+        from racing.scenes.race_scene import RaceScene
 
         self._game.change_scene(RaceScene(self._game))

@@ -5,13 +5,12 @@ particles with a lifetime, drawn through two reusable overlays (ground and air)
 so alpha blending does not cost a surface allocation per particle.
 
 The particle data, constants and drawing helpers live in
-:mod:`racing.render.particles`; they are re-exported here for compatibility.
+:mod:`racing.render.particles`, which owns the particle records and drawing.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass as dataclass  # re-exported for compatibility
 
 import pygame
 
@@ -19,13 +18,10 @@ from racing.config.tuning import EffectsTuning
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, Car
 from racing.render.particles import (
-    BLAST_COLORS,  # noqa: F401  (re-exported)
     BLAST_LIFE,
-    MARK_COLOR,  # noqa: F401  (re-exported)
     MAX_BLASTS,
     MAX_MARKS,
     MAX_SMOKE,
-    SMOKE_COLOR,  # noqa: F401  (re-exported)
     Blast,
     SkidMark,
     SmokePuff,

@@ -3,14 +3,8 @@ import json
 import pytest
 
 from racing.world.loader import TrackFormatError, build_track, load_tracks, save_track
-from racing.world.track_builder import (
-    MIN_CONTROL_POINTS,
-    SAMPLES,
-    TrackDraft,
-    build_payload,
-    obstacle_tile,
-    sample_curve,
-)
+from racing.world.spline import SAMPLES, obstacle_tile, sample_curve
+from racing.world.track_builder import MIN_CONTROL_POINTS, TrackDraft, build_payload
 
 CIRCUIT = [(8.0, 8.0), (30.0, 6.0), (42.0, 16.0), (30.0, 27.0), (10.0, 24.0)]
 

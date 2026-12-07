@@ -12,8 +12,8 @@ from racing.core.events import (
     RaceFinished,
     ShieldBlocked,
 )
-from racing.gameplay.race import RACING
-from racing.scenes.race import RaceScene
+from racing.gameplay.race_types import RACING
+from racing.scenes.race_scene import RaceScene
 
 FRAME = 1.0 / 60.0
 
@@ -43,7 +43,7 @@ class Recorder:
     def crash(self, reason: str = "") -> None:
         self.calls.append(f"crash:{reason}")
 
-    def engine(self, speed_fraction: float, active: bool = True) -> None:
+    def engine(self, speed_fraction: float, dt: float = 0.0, active: bool = True) -> None:
         self.calls.append("engine")
 
     def stop_engine(self) -> None:

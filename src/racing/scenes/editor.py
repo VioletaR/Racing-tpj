@@ -14,11 +14,9 @@ import pygame
 from racing.config import settings
 from racing.scenes.editor_draw import CANVAS, OBSTACLE_MODE, TRACK_MODE, draw_editor
 from racing.world.loader import TrackFormatError, build_track, load_track, save_track
+from racing.world.spline import COLUMNS, ROWS, TILE
 from racing.world.track_builder import (
-    COLUMNS,
     MIN_CONTROL_POINTS,
-    ROWS,
-    TILE,
     WORLD_HEIGHT,
     WORLD_WIDTH,
     TrackDraft,

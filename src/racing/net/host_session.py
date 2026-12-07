@@ -9,7 +9,7 @@ from typing import Any
 
 from racing.config.tuning import RaceRules
 from racing.core.intent import Intent
-from racing.gameplay.race import RaceEntry
+from racing.gameplay.race_types import RaceEntry
 from racing.gameplay.series import Series
 from racing.net import protocol, session_common
 from racing.net.session_common import (

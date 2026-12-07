@@ -15,12 +15,13 @@ import pygame
 
 from racing.config import settings
 from racing.config.tuning import RaceRules
-from racing.gameplay.race import RaceEntry
+from racing.gameplay.race_types import RaceEntry
 from racing.net.address import local_address
+from racing.net.client_session import ClientSession
 from racing.net.discovery import DiscoveryClient, HostBeacon, ServerInfo
+from racing.net.host_session import HostSession
 from racing.net.match import host_race
 from racing.net.protocol import MAX_CLIENTS
-from racing.net.session import ClientSession, HostSession
 from racing.scenes.lobby_ui import (
     connect_selected,
     draw_lobby,
@@ -148,7 +149,7 @@ class LobbyScene:
         entries = self._host_entries(len(host.players))
         race = host_race(self._game, self._game.track, entries, RaceRules())
         self._close_beacon()
-        from racing.scenes.race import RaceScene
+        from racing.scenes.race_scene import RaceScene
 
         self._game.change_scene(RaceScene(self._game, race=race))
 

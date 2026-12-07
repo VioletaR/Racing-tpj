@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING
 import pygame
 
 from racing.config import settings
+from racing.net.client_session import ClientSession
+from racing.net.host_session import HostSession
 from racing.net.match import read_start
 from racing.net.protocol import MAX_CLIENTS
-from racing.net.session import ClientSession, HostSession
 from racing.scenes.base import draw_centered
 
 if TYPE_CHECKING:
@@ -170,6 +171,6 @@ def start_client_race(scene: LobbyScene, payload: dict[str, object]) -> None:
         scene._game.close_network()
         return
     scene._close_discovery()
-    from racing.scenes.race import RaceScene
+    from racing.scenes.race_scene import RaceScene
 
     scene._game.change_scene(RaceScene(scene._game, race=race))

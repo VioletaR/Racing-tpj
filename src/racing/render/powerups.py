@@ -13,7 +13,8 @@ import pygame
 
 from racing.config.tuning import PowerUpTuning
 from racing.core.vec2 import Vec2
-from racing.gameplay.powerups import PowerUpKind, PowerUps
+from racing.gameplay.powerup_types import PowerUpKind
+from racing.gameplay.powerups import PowerUps
 from racing.world.camera import View
 
 ZONE_COLORS: dict[PowerUpKind, tuple[int, int, int]] = {

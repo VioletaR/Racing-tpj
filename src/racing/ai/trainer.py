@@ -14,22 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from racing.ai.evolution import EvolutionConfig, Genome, first_population, next_generation
-
-# Re-exported so ``racing.ai.trainer`` keeps its original public names.
-from racing.ai.fitness import (  # noqa: F401
-    FINISH_BONUS,
-    FRONT_BONUS_PER_SECOND,
-    KILL_BONUS_FRACTION,
-    LIFE_PENALTY_FRACTION,
-    TrainingStats,
-)
+from racing.ai.fitness import TrainingStats
 from racing.ai.goals import NORMAL, Goal
-from racing.ai.heat import (  # noqa: F401
-    CLOSE_RANGE,
+from racing.ai.heat import (
     FRAME,
-    GUARD_FRAMES,
-    PALETTES,
-    CarStats,
     GenerationSummary,
     Heat,
     choose_track,
@@ -38,12 +26,7 @@ from racing.ai.heat import (  # noqa: F401
     start_heat,
     track_closeness,
 )
-from racing.ai.recording import (  # noqa: F401
-    RECORD_EVERY,
-    RECORD_RIVALS,
-    record_champion,
-    save_generation,
-)
+from racing.ai.recording import record_champion, save_generation
 from racing.ai.track_field import RoadField
 from racing.config.tuning import RaceRules
 from racing.world.track import Track

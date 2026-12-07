@@ -9,13 +9,8 @@ import pygame
 
 from racing.config import settings
 from racing.scenes.base import draw_centered
-from racing.world.track_builder import (
-    MIN_CONTROL_POINTS,
-    TILE,
-    TRACK_RADIUS_TILES,
-    sample_curve,
-    tangent,
-)
+from racing.world.spline import TILE, sample_curve, tangent
+from racing.world.track_builder import MIN_CONTROL_POINTS, TRACK_RADIUS_TILES
 
 if TYPE_CHECKING:
     from racing.scenes.editor import EditorScene

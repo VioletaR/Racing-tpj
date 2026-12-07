@@ -12,15 +12,9 @@ import math
 import random
 
 from racing.world.loader import build_track
+from racing.world.spline import COLUMNS, ROWS, obstacle_tile, sample_curve
 from racing.world.track import Track
-from racing.world.track_builder import (
-    COLUMNS,
-    ROWS,
-    TrackDraft,
-    build_payload,
-    obstacle_tile,
-    sample_curve,
-)
+from racing.world.track_builder import TrackDraft, build_payload
 
 MARGIN = 4.0  # tiles kept free between the racing line and the map edge
 MIN_POINTS = 12

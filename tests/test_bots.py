@@ -3,8 +3,9 @@ from racing.ai.network import LAYERS, genome_size
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import EventBus
 from racing.entities.brain import Brain
-from racing.gameplay.race import Race, RaceEntry
-from racing.scenes.race import BOT_PREFIX, bot_brains, build_local_entries
+from racing.gameplay.race import Race
+from racing.gameplay.race_types import RaceEntry
+from racing.scenes.race_entries import BOT_PREFIX, bot_brains, build_local_entries
 from tests.helpers import circle_track
 from tests.stub_game import StubGame
 

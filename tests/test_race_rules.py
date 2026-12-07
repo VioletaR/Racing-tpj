@@ -4,7 +4,7 @@ from racing.config.tuning import RaceRules
 from racing.core.events import CarEliminated
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, ELIMINATED, RESPAWNING
-from racing.gameplay.race import COUNTDOWN
+from racing.gameplay.race_types import COUNTDOWN
 from tests.helpers import (
     advance_to_racing,
     circle_track,

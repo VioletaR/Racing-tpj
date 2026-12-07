@@ -10,7 +10,7 @@ import pygame
 from racing.ai.preview import observe
 from racing.config import settings
 from racing.core.vec2 import Vec2
-from racing.gameplay.powerups import Puddle
+from racing.gameplay.powerup_types import Puddle
 from racing.scenes.base import draw_centered
 
 if TYPE_CHECKING:

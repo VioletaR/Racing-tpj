@@ -4,7 +4,7 @@ from racing.config.tuning import RaceRules
 from racing.core.events import PowerUpCollected
 from racing.core.vec2 import Vec2
 from racing.entities.car import DRIVING, RESPAWNING
-from racing.gameplay.powerups import ZONE_CYCLE, PowerUpKind
+from racing.gameplay.powerup_types import ZONE_CYCLE, PowerUpKind
 from tests.helpers import advance_to_racing, make_race
 
 FRAME = 1.0 / 60.0

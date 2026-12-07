@@ -29,7 +29,10 @@ class TitleScene:
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN:
-            self._game.audio.ui_select()
+            if event.key == pygame.K_ESCAPE:
+                self._game.audio.ui_back()
+            else:
+                self._game.audio.ui_select()
         command = event_command(event, MENU)
         if command is Command.CONFIRM:
             from racing.scenes.setup import SetupScene

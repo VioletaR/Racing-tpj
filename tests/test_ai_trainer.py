@@ -1,14 +1,14 @@
 import pytest
 
 from racing.ai.evolution import EvolutionConfig
-from racing.ai.trainer import (
+from racing.ai.fitness import (
     FINISH_BONUS,
     FRONT_BONUS_PER_SECOND,
     KILL_BONUS_FRACTION,
     LIFE_PENALTY_FRACTION,
-    CarStats,
-    Trainer,
 )
+from racing.ai.heat import CarStats
+from racing.ai.trainer import Trainer
 from racing.config.tuning import RaceRules
 from racing.core.events import CarCrashed
 from racing.core.vec2 import Vec2
@@ -127,7 +127,7 @@ def make_race_car(trainer: Trainer):
 
 
 def test_a_finished_race_ends_the_heat_even_if_cars_still_drive():
-    from racing.gameplay.race import COUNTDOWN, RACING
+    from racing.gameplay.race_types import COUNTDOWN, RACING
 
     trainer = make_trainer(generations=1)
     trainer.advance(1)
@@ -151,7 +151,7 @@ def test_the_heat_has_a_frame_guard():
 
 
 def test_pickups_are_counted_from_events():
-    from racing.ai.trainer import Heat
+    from racing.ai.heat import Heat
     from racing.core.events import PowerUpCollected
 
     trainer = make_trainer()
@@ -165,7 +165,7 @@ def test_pickups_are_counted_from_events():
 
 def test_every_goal_pays_something_for_a_pickup():
     from racing.ai.goals import GOALS
-    from racing.ai.trainer import CarStats as Stats
+    from racing.ai.heat import CarStats as Stats
 
     for goal in GOALS:
         trainer = Trainer(circle_track(), tiny_config(generations=1), goal=goal)

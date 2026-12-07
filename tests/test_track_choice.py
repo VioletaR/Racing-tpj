@@ -2,7 +2,8 @@
 
 from types import SimpleNamespace
 
-from racing.app import GENERATED_PREFIX, Game, cycle_choice
+from racing.app import Game
+from racing.track_select import GENERATED_PREFIX, cycle_choice
 
 
 def test_stepping_forward_through_maps():

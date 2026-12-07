@@ -7,6 +7,7 @@ initialise once, `available` stays false, and every call becomes a cheap no-op.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pygame
@@ -32,10 +33,11 @@ SOUND_NAMES = (
     "life",
     "finish",
 )
-# Six recorded loops of the same engine note at rising pitch (see CREDITS.md).
-ENGINE_BANDS = tuple(f"engine_{index}" for index in range(6))
+# Three recorded loops of the same engine note at rising pitch (see CREDITS.md).
+ENGINE_BANDS = tuple(f"engine_{index}" for index in range(3))
 ENGINE_VOLUME = (0.10, 0.60)  # lerp between idle and flat-out
 ENGINE_SWITCH_RAMP = 0.12  # seconds the new band takes to reach full volume
+RPM_LAG = 0.60  # seconds the note takes to follow the wheels
 
 PICKUP_SOUNDS = {
     "speed": "pickup_power",
@@ -48,7 +50,7 @@ PICKUP_SOUNDS = {
     "lightning": "pickup_power",
 }
 
-CRASH_REASONS = ("bomb", "hot potato")
+CRASH_REASONS = ("bomb", "hot-potato")
 
 
 class Audio:
@@ -61,6 +63,7 @@ class Audio:
         self._engines: list[pygame.mixer.Channel] = []
         self._engine_slot = 0
         self._band: str | None = None
+        self._rpm = 0.0
         self._switched_at: float = 0.0
         self._folder = folder
         if enabled:
@@ -121,11 +124,14 @@ class Audio:
         self.play("explosion" if reason in CRASH_REASONS else "crash", 0.85)
 
     # ---- engine ----------------------------------------------------------
-    def engine(self, speed_fraction: float, active: bool = True) -> None:
+    def engine(self, speed_fraction: float, dt: float = 0.0, active: bool = True) -> None:
         """Loop the engine note, choosing a band and volume from the speed.
 
-        Bands are real recordings at rising pitch, so stepping between them is
-        crossfaded over two channels instead of cut hard.
+        The note follows the wheels through a short lag: a car that reaches top
+        speed in half a second still sweeps audibly through all three bands
+        instead of skipping straight to the top one. Bands are real recordings
+        at rising pitch, so stepping between them is crossfaded over two
+        channels instead of cut hard.
         """
         if not self.available or not self._engines:
             return
@@ -133,7 +139,12 @@ class Audio:
         if not active or self.muted or speed <= 0.02:
             self.stop_engine()
             return
-        band = _band_for(speed)
+        if dt > 0.0:
+            self._rpm += (speed - self._rpm) * (1.0 - math.exp(-dt / RPM_LAG))
+        else:
+            self._rpm = speed
+        self._rpm = max(0.0, min(1.0, self._rpm))
+        band = _band_for(self._rpm)
         sound = self._sounds.get(band)
         if sound is None:
             return
@@ -148,7 +159,7 @@ class Audio:
             self._band = band
             self._switched_at = now
         low, high = ENGINE_VOLUME
-        target = low + (high - low) * speed
+        target = low + (high - low) * self._rpm
         ramp = min(1.0, (now - self._switched_at) / ENGINE_SWITCH_RAMP)
         self._engines[self._engine_slot].set_volume(target * ramp)
 
@@ -157,6 +168,7 @@ class Audio:
             if channel.get_busy():
                 channel.fadeout(ENGINE_FADE_MS)
         self._band = None
+        self._rpm = 0.0
 
     # ---- settings --------------------------------------------------------
     def toggle_mute(self) -> bool:

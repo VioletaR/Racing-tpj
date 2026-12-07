@@ -17,11 +17,8 @@ from dataclasses import dataclass, field
 from racing.world.spline import (
     COLUMNS,
     ROWS,
-    SAMPLES,  # noqa: F401  (re-exported)
     TILE,
     Point,
-    catmull_rom,  # noqa: F401  (re-exported)
-    obstacle_tile,  # noqa: F401  (re-exported)
     resample,
     sample_curve,
     stamp,

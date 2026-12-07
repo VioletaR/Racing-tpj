@@ -58,7 +58,7 @@ def test_marks_expire_once_the_car_stops_drifting():
 
 
 def test_marks_are_capped():
-    from racing.render.effects import MAX_MARKS
+    from racing.render.particles import MAX_MARKS
 
     effects = Effects()
     car = make_car(Vec2(400, 250))
