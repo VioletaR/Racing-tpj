@@ -37,6 +37,11 @@ uv run pytest    # run the test suite (headless, no window needed)
 Requires [uv](https://docs.astral.sh/uv/). The interpreter is pinned in `.python-version` (3.13 —
 see [GUIDELINES.md](GUIDELINES.md) §1 about the pygame 2.6.1 wheel for 3.14).
 
+New to the code? Start with the [repository map](#repository-map), then read
+[`src/racing/README.md`](src/racing/README.md) and the package READMEs it links to. The neural
+network architecture and training loop are documented in
+[`src/racing/ai/README.md`](src/racing/ai/README.md).
+
 ## Controls
 
 Setup screen: `UP`/`DOWN` select a row · `LEFT`/`RIGHT` choose the track · `SPACE` add/remove a
@@ -294,40 +299,95 @@ every module is **under 200 lines**, imports only point at equal or lower layers
 the rules packages, and the required patterns from the design deck (Game Loop, FSM, Command,
 Observer/Event Queue, Flyweight, Type Object, Component) are still wired in.
 
-## Layout
+## Repository map
+
+Where everything lives, and what each part contains. Every package under `src/racing/` has its own
+`README.md` with the details of the files and the invariants it keeps.
 
 ```
-src/racing/
-  app.py          window, fixed-step loop, scene switching, shared services
-  track_select.py live map list, RANDOM entry, baked-map cache (Game mixin)
-  scenes/         one module per screen plus its drawing helpers: race_scene.py with
-                  race_entries/race_networking/race_presentation, training_setup/run/results
-  config/         settings (window, paths) and tuning (car feel, rules, camera, effects)
-  core/           Vec2, FSM, event bus, Intent
-  entities/       Car (body + lives + behaviour FSM), Brain protocol
-  physics/        arcade integration, collision detection and resolution
-  world/          tilemap, track (racing line + arc lengths), JSON loader, track builder + spline,
-                  procedural generator, camera
-  gameplay/       race rules (race.py + simulation/snapshot mixins + phase types), power-ups,
-                  best-of-N series
-  controls/       key bindings and player schemes, lineup, keyboard driver
-  ai/             networks, driver, evolution, trainer + heat/fitness/recording splits, store,
-                  goals, preview — no pygame
-  audio/          synth.py (procedural WAV cues), audio.py (mixer, engine loop, mute)
-  render/         renderer, baked track surface, sprite atlas, HUD, effects + particles
-assets/
-  sprites/        NES car atlas (4 palettes, 9 rotations per quadrant)
-  tracks/         bundled tracks (ring, oval, dumbbell) — shipped data
-  sounds/         cues + engine loops (scripts/gen_sounds.py, make_engine_loops.py)
-saved_tracks/     maps created in the editor (your data, never overwritten by tooling)
-controls.json     your key bindings, written by the controls screen
+repo root
+├── src/racing/            the game package — packages listed in the table below
+│   ├── app.py             Game: window, fixed-step loop, scene switching, shared services
+│   ├── track_select.py    live map list, RANDOM entry, baked-map cache (a Game mixin)
+│   └── __main__.py        entry point for `uv run racing`
+├── tests/                 pytest suite, one file per module; runs headless
+├── scripts/               asset generators (tracks, sound cues, engine loops)
+├── assets/                shipped data: sprites/, tracks/, sounds/ (+ CREDITS.md)
+├── docs/                  screenshots referenced by this README
+├── pdf/                   course presentation decks this design follows
+├── saved_tracks/          user data: maps created in the editor
+├── saved_networks/        user data: evolved drivers (training output)
+├── saved_recordings/      user data: champion replays (training output)
+├── controls.json          user data: per-player key bindings
+├── GUIDELINES.md          the design/coding contract, patterns and quality gates
+├── PATTERNS.md            pattern-by-pattern walkthrough: where each one lives and how it works
+├── pyproject.toml         dependencies, entry point, ruff/pytest configuration
+└── .python-version        3.13 (see GUIDELINES §1 about the pygame wheel)
 ```
+
+| Package | Contains | Details |
+| --- | --- | --- |
+| [`core/`](src/racing/core/README.md) | `Vec2`, `FiniteStateMachine`, `EventBus`, `Intent` | shared vocabulary, pygame-free |
+| [`config/`](src/racing/config/README.md) | `settings.py` (window, paths, ports), `tuning.py` (feel numbers with units) | every constant lives here |
+| [`world/`](src/racing/world/README.md) | tile maps, track/racing line, JSON loader, spline builder, random circuits, camera | how maps are made and stored |
+| [`physics/`](src/racing/physics/README.md) | arcade car body, substepped integration, collision detect/resolve | pure maths, no rules |
+| [`entities/`](src/racing/entities/README.md) | `Car` (body + lives + behaviour FSM), `Brain` protocol | composition over inheritance |
+| [`gameplay/`](src/racing/gameplay/README.md) | race rules, power-up director, best-of-N series, camera focus | the only rules owner |
+| [`controls/`](src/racing/controls/README.md) | command schemes, keyboard driver, player lineup + persistence | remappable input |
+| [`render/`](src/racing/render/README.md) | renderer, baked map surface, sprite atlas (flyweight), HUD, effects, network panel | presentation only |
+| [`audio/`](src/racing/audio/README.md) | synthesized cues, recorded engine loops, mixer + mute | optional, never read by rules |
+| [`ai/`](src/racing/ai/README.md) | neural networks, neuroevolution, training loop, replay data | **network architecture, perception, goals** |
+| [`net/`](src/racing/net/README.md) | UDP protocol, host/client sessions, LAN discovery | the only code with sockets |
+| [`scenes/`](src/racing/scenes/README.md) | one module per screen + drawing helpers | screen flow and keys |
+
+### Where the data lives
+
+| Path | Contents | Written by |
+| --- | --- | --- |
+| `assets/tracks/*.json` | bundled circuits (ring, oval, dumbbell) | `scripts/gen_track.py` |
+| `assets/sprites/` | car atlas (`sportscar_4colors.json` + `.png`, 4 palettes × 36 rotations) | derived from the NES sheet |
+| `assets/sounds/` | 14 synthesized cues + 3 engine loops | `scripts/gen_sounds.py`, `scripts/make_engine_loops.py` |
+| `saved_tracks/` | maps made in the editor | the game (never by tests) |
+| `saved_networks/` | evolved drivers, `gen_NNN.json` | training screens |
+| `saved_recordings/` | champion replays, `gen_NNN.json` | training screens |
+| `controls.json` | per-player key bindings | controls screen |
+| `docs/` | screenshots used by this README | manual |
+| `.venv/`, `.uvcache/`, `__pycache__/` | generated, safe to delete | uv / Python |
+
+The game's own code never deletes or rewrites your `saved_*` files or `controls.json`; treat them as
+user data. The only way a generated map reaches disk is the editor's explicit **S = save and play**.
+
+### Entry points and scripts
+
+| Command | Does |
+| --- | --- |
+| `uv run racing` (or `python -m racing`) | start the game |
+| `uv run pytest` | headless test suite |
+| `uv run python scripts/gen_track.py` | rewrite the three bundled tracks |
+| `uv run python scripts/gen_sounds.py` | rewrite the synthesized sound cues |
+| `uv run python scripts/make_engine_loops.py --source <recording>` | rebuild the engine loops from the recorded take |
+
+### Tests and structure
+
+`tests/` mirrors the packages (`test_<module>.py`), builds synthetic tracks in `tests/helpers.py`, and
+runs entirely headless (`SDL_VIDEODRIVER=dummy`). `tests/test_architecture.py` enforces the structure
+instead of trusting it: module size (< 200 lines), import direction, the pygame boundary, and the
+presence of the required design patterns.
 
 The dependency direction is one-way (`core` → `world`/`physics` → `entities` → `gameplay` →
-`controls`/`render` → `scenes` → `app`), pygame is confined to the app shell, input, rendering,
+`controls`/`render` → `scenes` → `app`); pygame is confined to the app shell, input, rendering,
 scenes and the audio mixer, and the rules packages import plain Python only. See
-[GUIDELINES.md](GUIDELINES.md) for the rules this code is held to — and
-`tests/test_architecture.py`, which fails the build if any of them drift.
+[GUIDELINES.md](GUIDELINES.md) for the rules this code is held to.
+
+### Documentation map
+
+| Document | For |
+| --- | --- |
+| this README | playing the game, features, controls, where things are |
+| `src/racing/README.md` + per-package READMEs | what each package owns, its files and invariants |
+| `assets/sounds/CREDITS.md` | sound provenance and licences |
+| [GUIDELINES.md](GUIDELINES.md) | architecture rules, pattern verdicts, FSM/collision/event/networking decisions, gates |
+| [PATTERNS.md](PATTERNS.md) | for every pattern: the code locations, the mechanics (with snippets) and the tests that enforce it |
 
 ## Random maps
 
@@ -365,7 +425,15 @@ uv run python scripts/gen_track.py   # rewrites assets/tracks/*.json
 Track shapes are Catmull-Rom control points in the script; obstacles are single tiles stamped beside
 the racing line.
 
-## Assets
+## Assets and credits
 
-Car sprites are ripped from the NES version of the game and are used for coursework only:
-<https://www.spriters-resource.com/nes/micromachines/>
+| Asset | Where | Provenance / licence |
+| --- | --- | --- |
+| Car sprites | `assets/sprites/sportscar_4colors.json` + `.png` | Ripped from the NES *Micro Machines* sprite sheet for coursework only: <https://www.spriters-resource.com/nes/micromachines/> — the atlas is derived from it (4 palettes × 36 rotations) |
+| Synthesized cues | `assets/sounds/*.wav` (14) | Generated by `src/racing/audio/synth.py`; no third-party licence |
+| Engine loops | `assets/sounds/engine_0…2.wav` | Derived from **“Car Accelerating2”** by enric592 on Freesound, **CC-BY 4.0** — attribution required: *“Car Accelerating2 by enric592, freesound.org/s/185726/, licensed CC BY 4.0”* |
+| Bundled tracks | `assets/tracks/*.json` | Generated by `scripts/gen_track.py` |
+
+Full sound provenance and the attribution text are in
+[`assets/sounds/CREDITS.md`](assets/sounds/CREDITS.md); the audio package is documented in
+[`src/racing/audio/README.md`](src/racing/audio/README.md).

@@ -6,6 +6,10 @@ pygame 2.6.1**, managed with **uv**.
 These guidelines are derived from the course decks in `pdf/`. They are the review rubric for this
 repository: every rule has an ID, and review comments should cite it (e.g. `see G-P6.1`).
 
+[PATTERNS.md](PATTERNS.md) is the companion walkthrough: for each pattern it names the exact files
+and classes, shows the mechanics with short code excerpts, and lists the tests that keep the usage
+honest. This file decides *whether* a pattern is used; PATTERNS.md shows *where and how*.
+
 | Deck | Short name | Used in |
 | --- | --- | --- |
 | `Presentation2.pdf` | History of game programming | §0 (context only) |
@@ -127,6 +131,9 @@ assets/              sprites/, tracks/, sounds/ — shipped data, never imported
 saved_tracks/        maps written by the in-game editor: user data, outside assets/
 ```
 
+Every package above has a `README.md` describing its files, invariants and where behaviour lives
+(G-S8); the root `README.md` maps the repository and links to them.
+
 **G-S2 (MUST)** Dependencies point one way:
 `config`/`core` ← `world`/`physics` ← `entities` ← `gameplay` ← `controls`/`render` ← `scenes` ←
 `app`. Concretely: `physics` may import `world` (tiles), never `entities`; `entities` never import
@@ -150,6 +157,11 @@ presence of the required patterns of §4.
 
 **G-S6 (SHOULD)** Data is separate from rules: tracks, car types, item types and tuning numbers live
 in JSON/`tuning.py` and are loaded, not hard-coded into classes (see G-P6.2).
+
+**G-S8 (SHOULD)** Every package documents itself in a `README.md` next to its modules: what the
+package owns, a table of its files, the invariants other layers rely on, and where to change
+behaviour. The root `README.md` maps the repository and links to them. Move or split a module and
+the package README moves with it — stale docs are worse than none.
 
 ---
 
@@ -181,6 +193,8 @@ in JSON/`tuning.py` and are loaded, not hard-coded into classes (see G-P6.2).
 ---
 
 ## 4. Patterns — where they are used here
+
+Detailed code locations and mechanics for every row below: [PATTERNS.md](PATTERNS.md).
 
 Source: [D4], after Nystrom, *Game Programming Patterns*. The deck's slides were checked one by one
 against this table (Command, Flyweight, Observer, Prototype, Singleton, State, Double Buffer, Game

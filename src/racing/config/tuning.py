@@ -7,7 +7,6 @@ physics, rules and effects layers stay free of magic constants.
 from dataclasses import dataclass
 
 
-# ngrok
 @dataclass(frozen=True, slots=True)
 class CarTuning:
     """Arcade handling model. Distances in px, times in s, angles in rad."""
