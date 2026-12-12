@@ -1,113 +1,126 @@
-# `ai/` — neural drivers and neuroevolution
+# `ai/`: neural drivers and neuroevolution
 
-The AI package is a **client of the rules**, not part of them (GUIDELINES
-G-AI1): it imports no pygame and no scenes, and the only way a network affects
-the race is by returning an `Intent` through `entities.brain.Brain`. That keeps
-training headless, deterministic and fast (≈1,100 simulations/second with eight
-cars).
+Part of the [racing package](../README.md); repository overview in the [root README](../../../README.md).
+
+The AI package is a client of the rules, not part of them. It imports no pygame and no scenes, and the
+only way a network affects a race is by returning an `Intent` through the `Brain` protocol in
+[`entities/`](../entities/README.md). That keeps training headless, deterministic and fast: about
+1100 simulation steps per second with eight cars on track.
 
 ```
-perception ──> Network.forward ──> [accel, brake, left, right] ──> Intent
-           (tanh layers)                    (tanh outputs, mirrored into intents)
+perception -> Network.forward -> [accelerate, brake, left, right] -> Intent
+              (tanh layers)         (tanh outputs, mapped by NeuralDriver)
 ```
 
 ## The network (`network.py`)
 
-A plain feed-forward network: full connections, `tanh` on every layer, biases
-included, pure Python (no numpy). There is no gradient descent anywhere — the
-weights are evolved.
+A plain feed-forward network: full connections, `tanh` on every layer, biases included, pure Python.
+There is no gradient descent; the weights are evolved.
 
 | Layout | Layers | Genome values | Used when |
 | --- | --- | --- | --- |
-| road-only | `(7, 12, 8, 4)` | **236** | `VISION = ROAD ONLY` |
-| road + power-ups | `(14, 12, 8, 4)` | **320** | `VISION = ROAD + POWER-UPS` |
+| road-only | `(7, 12, 8, 4)` | 236 | `VISION = ROAD ONLY` |
+| road + power-ups | `(14, 12, 8, 4)` | 320 | `VISION = ROAD + POWER-UPS` |
 
-The genome is the flat list of every weight and bias, layer pair by layer pair:
-for each pair, `target` rows of `source` weights (row-major), then `target`
-biases. `7·12+12 + 12·8+8 + 8·4+4 = 236`; the wide layout replaces the input
-layer, so `14·12+12 + 12·8+8 + 8·4+4 = 320`.
+The genome is the flat list of every weight and bias, one layer pair at a time: for each pair, `target`
+rows of `source` weights in row-major order, then `target` biases. For the road layout that is
+`7·12+12 + 12·8+8 + 8·4+4 = 236`; the wide layout only replaces the input layer, giving `14·12+12 +
+12·8+8 + 8·4+4 = 320`.
 
-`Network.forward(inputs)` returns **all layer activations** (input layer first,
-outputs last) — that is what the in-game network panel and the champion preview
-draw. `activate()` returns only the output layer. Outputs are tanh values in
-(−1, 1); `NeuralDriver` maps them to `Intent(throttle=accel−brake,
-steer=right−left)` with each axis clamped.
+`Network.forward(inputs)` returns every layer's activations, input layer first and outputs last, which
+is what the network panel and the champion preview draw. `activate()` returns only the output layer.
+Outputs are tanh values in (-1, 1); `NeuralDriver` maps them to `Intent(throttle=accel-brake,
+steer=right-left)`, clamped per axis.
 
 ### Perception (`driver.py`, `track_field.py`)
 
 | # | Input | Meaning |
 | --- | --- | --- |
-| 1 | speed | forward speed / max speed, 0–1 |
-| 2 | rotation | heading minus racing-line tangent, wrapped, /π |
-| 3–7 | five rangefinders | road distance at −51.6°, −25.8°, 0°, +25.8°, +51.6° ahead, 0–1 of 216 px |
-| 8–9 | pickup angle, distance | nearest **ready** power-up zone, angle /π and distance / 420 px |
-| 10–11 | puddle angle, distance | nearest sticky puddle, same units |
-| 12–14 | boost, shield, ghost | own remaining effect timers, 0–1 |
+| 1 | speed | forward speed divided by max speed, 0 to 1 |
+| 2 | rotation | heading minus the racing line's tangent, wrapped and divided by pi |
+| 3 to 7 | five rangefinders | clear road ahead at -51.6, -25.8, 0, +25.8 and +51.6 degrees, 0 to 1 of 216 px |
+| 8, 9 | pickup angle and distance | nearest ready zone, angle divided by pi and distance over 420 px |
+| 10, 11 | puddle angle and distance | nearest sticky puddle, same units |
+| 12 to 14 | boost, shield, ghost | own remaining effect timers, 0 to 1 |
 
-The last seven exist only in the wide layout; the seven-input network cannot
-see pickups or puddles at all (it only benefits from driving the racing line).
-Rangefinders are O(1): `RoadField` pre-stamps a 12 px boolean occupancy grid
-along the racing line and each probe walks 18 px steps up to 216 px.
+The last seven exist only in the wide layout. A seven-input network cannot see pickups or puddles at
+all; it can only follow the racing line. Rangefinders are constant time because `RoadField` stamps a
+12 px boolean occupancy grid along the racing line once per track, and each probe walks 18 px steps up
+to 216 px.
 
 ## Evolution (`evolution.py`)
 
-No gradients: each network is *raced* and scored, then the next population is
-bred from the best.
+Each network is raced and scored, then the next population is bred from the best.
 
-- `EvolutionConfig` defaults: **population 24**, **heat 8 cars at once**,
-  **8 generations**, **25 s per heat**, elite 3, mutation rate 0.15 / scale 0.4.
-- `first_population`: random genomes, or a saved network plus mutations of it
-  (resume). A saved network from the *other* vision has the wrong genome length
-  and is ignored instead of crashing.
-- `next_generation`: keep the top `elite` untouched; fill the rest by uniform
-  crossover (60 % of children) of tournament winners (size 3) or copies, then
-  Gaussian mutation.
+`EvolutionConfig` defaults: population 24, 8 cars per heat, 8 generations, 25 seconds per heat, elite
+3, mutation rate 0.15 and scale 0.4.
 
-## Scoring (`fitness.py`, `goals.py`)
+- `first_population` starts from random genomes, or from a saved network plus mutations of it when
+  resuming. A saved network bred for the other vision has the wrong genome length and is ignored
+  instead of crashing the run.
+- `next_generation` keeps the top `elite` genomes untouched and fills the rest with children: 60
+  percent uniform crossover between tournament winners (tournament size 3), the rest copies, both
+  then hit with Gaussian mutation.
+- `check_genome` validates a genome's length before it is loaded.
 
-Every term is expressed in **lap fractions**, so a short oval and a long
-circuit judge behaviour the same way. The selected goal (training setup `GOAL`)
-decides the weights:
+## Training (`trainer.py`, `heat.py`, `fitness.py`, `recording.py`)
+
+`Trainer` alternates populations and heats. A heat races `heat_size` cars on the generation's map
+(optionally a different random map per generation), steps the race at 1/60 s, collects events and
+proximity each tick, scores every car when the heat ends, and breeds the next generation once all
+heats are done. `GUARD_FRAMES` guarantees a heat cannot hang if a race never finishes.
+
+The training setup screen exposes these options, which map onto `EvolutionConfig`:
+
+| Option | Field | Default |
+| --- | --- | --- |
+| `CARS AT ONCE` | `heat_size` | 8 |
+| `POPULATION` | `population` | 24 |
+| `GENERATIONS` | `generations` | 10, clamped 1 to 50 |
+| `SECONDS PER HEAT` | `seconds` | 25, clamped 10 to 60 |
+| `VISION` | `layers` | `ROAD ONLY` |
+| `GOAL` | `goal` | `NORMAL` |
+| `RESUME FROM` | `seed_genome` | newest network, skipped if the vision differs |
+
+### Scoring (`fitness.py`, `goals.py`)
+
+Every term is expressed in lap fractions, so a short oval and a long circuit judge behaviour the same
+way. `score_car` sums the terms below and the selected goal supplies the weights:
 
 | Goal | distance | leading | kills | lives lost | survival | close | pickups | finisher bonus |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `NORMAL` | ×1.0 | 6 %/s | 15 % | −25 % | — | — | 5 % | yes |
-| `KILLING` | ×0.4 | 2 %/s | 80 % | −8 % | — | — | 10 % | no |
-| `SAFE` | ×0.5 | 10 %/s | 0 | −150 % | +35 %/life held | — | 8 % | no |
-| `CLOSE` | ×0.5 | 3 %/s | 0 | −50 % | — | 120 %/s within 450 px | 5 % | no |
+| `NORMAL` | 1.0 | 6 %/s | 15 % | -25 % | 0 | 0 | 5 % | yes |
+| `KILLING` | 0.4 | 2 %/s | 80 % | -8 % | 0 | 0 | 10 % | no |
+| `SAFE` | 0.5 | 10 %/s | 0 | -150 % | +35 % per life held | 0 | 8 % | no |
+| `CLOSE` | 0.5 | 3 %/s | 0 | -50 % | 0 | 120 %/s within 450 px | 5 % | no |
 
-`NORMAL` gives finishers a huge time-based bonus (`FINISH_BONUS = 1e6`) so they
-outrank everyone; the other goals score the race itself. Kills/lives/pickups
-come from `core.events` events; leading and closeness are sampled every 6th
-frame. `heat.py` keeps per-car `CarStats` (front/close seconds, kills, losses,
-pickups) and the race lifecycle; `GUARD_FRAMES` guarantees a heat cannot hang.
+`NORMAL` gives finishers a large time-based bonus (`FINISH_BONUS = 1e6`) so they outrank everyone; the
+other goals score the race itself, so a clean lap can beat a risky win. Kills, lives lost and pickups
+come from race events, where the rules attribute damage to the car that caused it. Leading and
+closeness are sampled every sixth frame and stored per car in `CarStats` (`heat.py`).
 
-## Training loop (`trainer.py`)
-
-`Trainer` alternates populations and heats: start a heat of `heat_size` cars on
-the generation's map (optionally a different random map each generation), step
-the race at 1/60 s, collect events and closeness, score every car, then breed
-the next generation. Each generation saves its champion and a replay.
+`CLOSE` exists so a trained bot stays in the fight instead of disappearing into the distance. It pays
+for every second the car keeps another one within `CLOSE_RANGE` (450 px).
 
 ## Persistence (`store.py`)
 
-- Network: `saved_networks/gen_NNN.json` = `{layers, perception, genome, meta}`
-  (`meta` carries generation, score, map, population, heat size, goal).
-  `load_network` returns `(genome, meta, layers)` and validates the layer list
-  and genome length.
-- Replay: `saved_recordings/gen_NNN.json` = `{track, fps, frames}`. A frame is a
-  dict with `cars` (x, y, heading per car), `fx` (boost/slow/shield/ghost),
-  `zones`, `puddles`, `global`, the champion's `inputs`, `kills`, `lives`,
-  `powerups` and `progress` — enough to redraw the race without simulating.
-  `recording.py` records the champion plus up to five rivals at 30 fps.
-- `list_networks` / `cycle_network` feed the setup screen's `BOT BRAIN` picker.
+- Network: `saved_networks/gen_NNN.json`, holding `{layers, perception, genome, meta}`. `meta`
+  carries generation, score, map, population, heat size and goal. `load_network` returns
+  `(genome, meta, layers)` and validates the layer list and genome length.
+- Replay: `saved_recordings/gen_NNN.json`, holding `{track, fps, frames}`. Each frame is a dict with
+  `cars` (x, y, heading per car), `fx` (boost, slow, shield, ghost), `zones`, `puddles`, `global`, the
+  champion's `inputs`, and running `kills`, `lives`, `powerups` and `progress`. That is enough to
+  redraw the race without simulating it. `recording.py` records the champion plus up to five rivals at
+  30 fps.
+- `list_networks` and `cycle_network` back the setup screen's `BOT BRAIN` row: `NEWEST` loads the most
+  recent generation, and the older files can be stepped through in either direction.
 
 ## Preview (`preview.py`)
 
-`Activation` holds one forward pass; `observe(network, frame)` feeds a recorded
-frame's inputs through a network so the panel can show inputs, hidden
-activations and outputs (`OUTPUT_LABELS = accelerate, brake, left, right`).
-The champion preview scene replays the file and draws that panel live.
+`Activation` holds one forward pass. `observe(network, frame)` feeds a recorded frame's inputs through
+a network so the panel can show inputs, hidden activations and the four outputs. The champion preview
+scene replays the file and draws that panel live, and the training run shows the same panel for the
+leading car.
 
 ## Files
 
@@ -116,17 +129,12 @@ The champion preview scene replays the file and draws that panel live.
 | `network.py` | layouts, genome encoding, `Network.forward` |
 | `driver.py` | `Brain` that turns perception into an `Intent` |
 | `track_field.py` | road occupancy grid and rangefinders |
-| `evolution.py` | `EvolutionConfig`, selection, crossover, mutation |
-| `goals.py` | `Goal` presets and their weights |
+| `evolution.py` | configuration, selection, crossover, mutation |
+| `goals.py` | goal presets and their weights |
 | `fitness.py` | `score_car`, heat finishing, progress views |
 | `heat.py` | `Heat`, `CarStats`, `GenerationSummary`, heat lifecycle |
-| `trainer.py` | generations, heats, orchestration |
+| `trainer.py` | generations and heats orchestration |
 | `recording.py` | champion replay capture and generation saving |
-| `store.py` | network/replay JSON and the saved-network picker |
+| `store.py` | network and replay JSON, saved-network listing |
 | `preview.py` | activations of one recorded frame |
 
-Tests: `tests/test_ai_network.py` (forward pass, genome sizes),
-`test_ai_evolution.py` (breeding), `test_ai_field.py` (rangefinders),
-`test_ai_goals.py` (perception and goal scoring), `test_ai_trainer.py` +
-`test_ai_training_io.py` (heats, generations, recording, persistence),
-`test_ai_store.py` (loading/validation), `test_ai_preview.py` (activations).
