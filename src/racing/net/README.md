@@ -52,6 +52,11 @@ Timing budgets, all in `session_common.py`:
 Up to three clients join; the host is P1, so four cars in total. Game traffic uses UDP 7777
 (`settings.NETWORK_PORT`) and discovery uses UDP 7778.
 
+The host may also line up its trained bots in the free slots. `LobbyScene._host_entries` appends
+`BOT1`, `BOT2` and so on after the joined players, up to the number of track spawns, and the host
+race gives those cars `NeuralDriver` brains. Clients do not need the network file: the bots are
+normal entries in the `START` payload, and the client renders them like any other car.
+
 ## How a race plays out online
 
 1. The host lobby announces the game on the discovery port and waits for joins.

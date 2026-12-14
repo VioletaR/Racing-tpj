@@ -36,7 +36,7 @@ uv run racing    # start the game
 - Neural drivers: bots bred by evolution, with training screens, a live view of the network, and
   a `BOTS` row to race against a saved driver. See [ai/](src/racing/ai/README.md).
 - LAN multiplayer: up to four players over UDP with LAN discovery, host authority and snapshot
-  replication. See [net/](src/racing/net/README.md).
+  replication, with the host's trained bots filling spare grid slots. See [net/](src/racing/net/README.md).
 - Sound: an engine voice and cues for pickups, crashes, laps and menus. See
   [audio/](src/racing/audio/README.md).
 

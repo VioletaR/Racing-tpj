@@ -39,6 +39,10 @@ class SetupScene:
         return FIRST_PLAYER_ROW + self._game.lineup.max_players
 
     @property
+    def _joining(self) -> bool:
+        return self._game.network_mode == "join"
+
+    @property
     def _networked(self) -> bool:
         return self._game.network_mode != "off"
 
@@ -104,7 +108,7 @@ class SetupScene:
             self._game.cycle_network()
         elif self._selection == MODE_ROW:
             self._game.cycle_mode()
-        elif self._selection == BOTS_ROW and self._has_network and not self._networked:
+        elif self._selection == BOTS_ROW and self._has_network and not self._joining:
             self._game.cycle_bots(step)
         elif self._selection == BOT_NET_ROW and self._has_network:
             self._game.select_bot_network(step)

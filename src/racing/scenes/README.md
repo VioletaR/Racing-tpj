@@ -49,7 +49,7 @@ The setup screen is a list of rows changed with `LEFT` and `RIGHT`:
 | `SERIES` | single race, best of 3, best of 5 |
 | `MODE` | normal or hot potato |
 | `NETWORK` | off, host, join |
-| `BOTS` | 0 to 3 neural drivers, shown only once a network exists |
+| `BOTS` | 0 to 3 neural drivers, shown once a network exists; editable in local play and when hosting |
 | `BOT BRAIN` | `NEWEST` or a specific file from `saved_networks/` |
 | players | one row per player: colour, enabled, key scheme |
 
@@ -68,7 +68,8 @@ Keys:
 | `ESC` | back to the title |
 
 A series with best of 3 or 5 is created when the race starts, and the same settings are shown in the
-host lobby.
+host lobby. A host's bots fill the grid slots the joined clients leave free, so a two-player network
+game can still be a four-car race. The lobby shows how many bots will line up.
 
 The editor uses the mouse for the circuit: click to add a waypoint, drag to move it and right-click to
 delete it. `TAB` switches between waypoints and obstacle blocks, `N` renames the map, `G` replaces the

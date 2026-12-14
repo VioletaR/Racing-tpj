@@ -63,7 +63,8 @@ def draw_host(surface: pygame.Surface, scene: LobbyScene) -> None:
         if scene._game.series_best_of == 3
         else ("BEST OF 5" if scene._game.series_best_of == 5 else "SINGLE RACE")
     )
-    draw_centered(surface, f"SERIES   {series}", scene._body, 470, TEXT)
+    bots = lobby_bots(scene)
+    draw_centered(surface, f"SERIES   {series}{bots}", scene._body, 470, TEXT)
     draw_centered(
         surface,
         "players on this network find this game automatically",
@@ -78,6 +79,14 @@ def draw_host(surface: pygame.Surface, scene: LobbyScene) -> None:
         555,
         TEXT,
     )
+
+
+def lobby_bots(scene: LobbyScene) -> str:
+    """How many trained bots the host will line up, for the lobby line."""
+    game = scene._game
+    if game.bots_network() is None or game.bots <= 0:
+        return ""
+    return f"      BOTS {game.bots}"
 
 
 def draw_client(surface: pygame.Surface, scene: LobbyScene) -> None:

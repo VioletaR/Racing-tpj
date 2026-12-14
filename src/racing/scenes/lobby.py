@@ -29,6 +29,7 @@ from racing.scenes.lobby_ui import (
     refresh_servers,
     start_client_race,
 )
+from racing.scenes.race_entries import BOT_PREFIX
 
 if TYPE_CHECKING:
     from racing.app import Game
@@ -157,6 +158,17 @@ class LobbyScene:
         entries = [RaceEntry(label="P1", palette=PALETTES[0])]
         for order in range(client_count):
             entries.append(RaceEntry(label=f"P{order + 2}", palette=PALETTES[(order + 1) % 4]))
+        # The host owns the grid, so its trained bots fill whatever spawns are left.
+        if self._game.bots_network() is None:
+            return entries
+        room = max(0, len(self._game.track.spawns) - len(entries))
+        for index in range(min(self._game.bots, room)):
+            entries.append(
+                RaceEntry(
+                    label=f"{BOT_PREFIX}{index + 1}",
+                    palette=PALETTES[len(entries) % len(PALETTES)],
+                )
+            )
         return entries
 
     def _close_beacon(self) -> None:

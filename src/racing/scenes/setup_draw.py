@@ -55,7 +55,7 @@ def draw_setup(surface: pygame.Surface, scene: SetupScene) -> None:
     draw_choice_row(
         surface, scene, NETWORK_ROW, "NETWORK", NETWORK_LABELS[scene._game.network_mode], NETWORK_Y
     )
-    bots = str(scene._game.bots) if scene._has_network and not scene._networked else "OFF"
+    bots = str(scene._game.bots) if scene._has_network and not scene._joining else "OFF"
     draw_choice_row(surface, scene, BOTS_ROW, "BOTS", bots, BOTS_Y)
     draw_choice_row(
         surface, scene, BOT_NET_ROW, "BOT BRAIN", scene._game.bot_network_label(), BOT_NET_Y
