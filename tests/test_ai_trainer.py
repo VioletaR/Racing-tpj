@@ -1,12 +1,7 @@
 import pytest
 
 from racing.ai.evolution import EvolutionConfig
-from racing.ai.fitness import (
-    FINISH_BONUS,
-    FRONT_BONUS_PER_SECOND,
-    KILL_BONUS_FRACTION,
-    LIFE_PENALTY_FRACTION,
-)
+from racing.ai.fitness import FINISH_BONUS, FRONT_BONUS_PER_SECOND, KILL_BONUS_FRACTION
 from racing.ai.heat import CarStats
 from racing.ai.trainer import Trainer
 from racing.config.tuning import RaceRules
@@ -63,7 +58,7 @@ def test_fitness_penalises_losing_lives():
     car = make_race_car(trainer)
     base = trainer._fitness(car, CarStats())
     hurt = trainer._fitness(car, CarStats(losses=2))
-    assert hurt == base - 2 * LIFE_PENALTY_FRACTION * trainer.track.length
+    assert hurt == base - 2 * trainer.goal.life * trainer.track.length
 
 
 def test_fitness_rewards_kills_and_leading():
@@ -91,8 +86,8 @@ def test_finishers_outrank_everyone_and_the_fastest_wins():
 def test_scoring_scales_with_the_track():
     short = make_trainer(circle_track(radius_x=12.0, radius_y=8.0))
     long = make_trainer(circle_track(radius_x=20.0, radius_y=14.0))
-    penalty_short = LIFE_PENALTY_FRACTION * short.track.length
-    penalty_long = LIFE_PENALTY_FRACTION * long.track.length
+    penalty_short = short.goal.life * short.track.length
+    penalty_long = long.goal.life * long.track.length
     assert penalty_long > penalty_short
 
 
@@ -146,7 +141,10 @@ def test_the_heat_has_a_frame_guard():
     trainer.advance(1)
     heat = trainer.heat
     assert heat is not None
-    heat.frames = int(trainer.config.seconds * 60) + 1000
+    from racing.ai.timing import GUARD_FRAMES, heat_seconds
+
+    limit = heat_seconds(heat.race.track, heat.race.rules, trainer.config.seconds)
+    heat.frames = int(limit * 60) + GUARD_FRAMES + 1
     assert trainer._heat_over(heat) is True
 
 

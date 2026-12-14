@@ -146,3 +146,47 @@ def test_ending_a_race_during_the_countdown_does_nothing():
     race._end_race()
     assert race.phase_name == COUNTDOWN
     assert race.bus.drain() == []
+
+
+def _park_far_from_camera(race) -> object:
+    """Put car 0 on the road, but well outside the camera view."""
+    car = race.car(0)
+    distance = race.track.length / 2
+    position, heading = race.track.point_at(distance)
+    car.body.position = position
+    car.body.heading = heading
+    car.last_distance = distance
+    car.offscreen_timer = 0.0
+    assert race.track.is_on_road(car.position)
+    assert not race.camera.contains(car.position)
+    return car
+
+
+def test_a_race_can_switch_off_the_off_screen_life_loss():
+    race = make_race(rules=RaceRules(countdown=0.0, offscreen_life_loss=False))
+    advance_to_racing(race)
+    car = _park_far_from_camera(race)
+    for _ in range(10):
+        race._update_offscreen(1.0)
+    assert car.lives == race.rules.lives
+
+
+def test_a_normal_race_still_loses_a_life_off_screen():
+    race = make_race(rules=RaceRules(countdown=0.0))
+    advance_to_racing(race)
+    car = _park_far_from_camera(race)
+    for _ in range(10):
+        race._update_offscreen(1.0)
+    assert car.lives == race.rules.lives - 1
+
+
+def test_training_crashes_respawn_without_costing_a_life():
+    race = make_race(rules=RaceRules(countdown=0.0, life_loss=False))
+    advance_to_racing(race)
+    car = race.car(0)
+    car.body.position = Vec2(-5000.0, -5000.0)
+    race._update_laps()
+    for _ in range(5):
+        race._simulate(1 / 60, {})
+    assert car.lives == race.rules.lives
+    assert car.is_present

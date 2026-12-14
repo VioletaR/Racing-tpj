@@ -70,6 +70,23 @@ Each network is raced and scored, then the next population is bred from the best
 proximity each tick, scores every car when the heat ends, and breeds the next generation once all
 heats are done. `GUARD_FRAMES` guarantees a heat cannot hang if a race never finishes.
 
+A training heat is a short race with its own rules, because a population that is eliminated in the
+first corner never sees the rest of the track:
+
+| Rule | Value | Why |
+| --- | --- | --- |
+| `laps_to_win` | 1 | a heat finishes while the drivers are still learning |
+| `lives` | 5 | the population survives long enough to breed |
+| `life_loss` | off | a crash respawns the car, so leaving the road costs time, not the run |
+| `offscreen_life_loss` | off | the camera follows the leader, so the pack is always behind it |
+
+The heat length is at least `laps_to_win * track.length / (max_speed * 0.15) + 5 s`, the pace a
+learning driver averages, so random networks still cross the line before the heat ends. On the
+5499 px Workbench Dumbbell that is about 92 s per heat, and the setup screen shows the effective
+value next to the configured one. `heat_seconds` in `timing.py` computes it, so `SECONDS PER HEAT`
+is a floor rather than a hard limit, and late generations finish sooner because the timer stops at
+the first finisher.
+
 The training setup screen exposes these options, which map onto `EvolutionConfig`:
 
 | Option | Field | Default |
@@ -77,7 +94,7 @@ The training setup screen exposes these options, which map onto `EvolutionConfig
 | `CARS AT ONCE` | `heat_size` | 8 |
 | `POPULATION` | `population` | 24 |
 | `GENERATIONS` | `generations` | 10, clamped 1 to 50 |
-| `SECONDS PER HEAT` | `seconds` | 25, clamped 10 to 60 |
+| `SECONDS PER HEAT` | `seconds` | 60, clamped 20 to 180, raised when the lap needs longer |
 | `VISION` | `layers` | `ROAD ONLY` |
 | `GOAL` | `goal` | `NORMAL` |
 | `RESUME FROM` | `seed_genome` | newest network, skipped if the vision differs |
@@ -95,7 +112,9 @@ way. `score_car` sums the terms below and the selected goal supplies the weights
 | `CLOSE` | 0.5 | 3 %/s | 0 | -50 % | 0 | 120 %/s within 450 px | 5 % | no |
 
 `NORMAL` gives finishers a large time-based bonus (`FINISH_BONUS = 1e6`) so they outrank everyone; the
-other goals score the race itself, so a clean lap can beat a risky win. Kills, lives lost and pickups
+other goals score the race itself, so a clean lap can beat a risky win. A training heat does not take
+lives, so the life penalty and the `SAFE` survival term only bite in a race where life loss is on,
+and a crash costs time through the respawn instead. Kills, lives lost and pickups
 come from race events, where the rules attribute damage to the car that caused it. Leading and
 closeness are sampled every sixth frame and stored per car in `CarStats` (`heat.py`).
 
@@ -133,6 +152,7 @@ leading car.
 | `goals.py` | goal presets and their weights |
 | `fitness.py` | `score_car`, heat finishing, progress views |
 | `heat.py` | `Heat`, `CarStats`, `GenerationSummary`, heat lifecycle |
+| `timing.py` | training rules, the heat length floor, `heat_over` |
 | `trainer.py` | generations and heats orchestration |
 | `recording.py` | champion replay capture and generation saving |
 | `store.py` | network and replay JSON, saved-network listing |

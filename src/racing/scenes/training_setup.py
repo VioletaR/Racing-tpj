@@ -10,6 +10,7 @@ from racing.ai.evolution import EvolutionConfig
 from racing.ai.goals import NORMAL
 from racing.ai.network import layers_for
 from racing.ai.store import load_network
+from racing.ai.timing import heat_seconds, training_rules
 from racing.ai.trainer import Trainer
 from racing.config import settings
 from racing.scenes.base import (
@@ -45,7 +46,7 @@ class TrainingSetupScene:
         self._heat = 8
         self._population = 24
         self._generations = 10
-        self._seconds = 25.0
+        self._seconds = 60.0
         self._powerups = True
         self._hot_potato = False
         self._perception = "road"
@@ -112,7 +113,7 @@ class TrainingSetupScene:
             ("CARS AT ONCE", str(self._heat)),
             ("POPULATION", str(self._population)),
             ("GENERATIONS", str(self._generations)),
-            ("SECONDS PER HEAT", f"{self._seconds:.0f}"),
+            ("SECONDS PER HEAT", self._seconds_label()),
             ("POWER-UPS", "ON" if self._powerups else "OFF"),
             ("MODE", "HOT POTATO" if self._hot_potato else "NORMAL"),
             ("VISION", vision),
@@ -139,6 +140,15 @@ class TrainingSetupScene:
             surface.get_height() - 60,
             MUTED,
         )
+
+    def _seconds_label(self) -> str:
+        """The configured time, and the longer heat the current map needs."""
+        base = f"{self._seconds:.0f}"
+        track = self._game.track
+        effective = heat_seconds(track, training_rules(), self._seconds)
+        if effective <= self._seconds + 0.5:
+            return base
+        return f"{base}  ({effective:.0f} on this map)"
 
     def _start(self) -> None:
         random_maps = self._map_index >= len(self._game.tracks)

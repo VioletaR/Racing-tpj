@@ -11,14 +11,14 @@ from __future__ import annotations
 from typing import Any
 
 from racing.ai.goals import Goal
-from racing.ai.heat import FRAME, CarStats
+from racing.ai.heat import CarStats
+from racing.ai.timing import FRAME, heat_seconds
 from racing.ai.track_field import RoadField
 from racing.gameplay.race import Race
 
 FINISH_BONUS = 1_000_000.0  # a finisher always outranks a non-finisher
 KILL_BONUS_FRACTION = 0.15  # per rival life you take
 FRONT_BONUS_PER_SECOND = 0.06  # of a lap, for every second spent leading
-LIFE_PENALTY_FRACTION = 0.25  # per own life lost
 
 
 def score_car(goal: Goal, lap: float, car: Any, stats: CarStats) -> float:
@@ -84,7 +84,8 @@ class TrainingStats:
     def heat_fraction(self) -> float:
         if self.heat is None:
             return 0.0
-        return min(1.0, self.heat.race.elapsed / self.config.seconds)
+        limit = heat_seconds(self.heat.race.track, self.heat.race.rules, self.config.seconds)
+        return min(1.0, self.heat.race.elapsed / limit)
 
     @property
     def elapsed_seconds(self) -> float:

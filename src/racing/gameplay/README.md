@@ -24,7 +24,18 @@ between cars, and works on maps that cross over themselves, where checkpoint ind
 ambiguous.
 
 Phases use `core.fsm.FiniteStateMachine` with the table `{(countdown, go): racing, (racing, finish):
-finished}`. Unhandled events leave the state alone. A race publishes `LapCompleted`, `CarCrashed`
+finished}`. Unhandled events leave the state alone.
+
+Two `RaceRules` flags decide what a crash costs:
+
+| Flag | Default | Effect |
+| --- | --- | --- |
+| `life_loss` | on | a crash takes a life, and a car with none left is eliminated |
+| `offscreen_life_loss` | on | a car outside the camera view for `offscreen_grace` seconds takes a life |
+
+Training heats turn both off: the camera follows the leader, so the pack would otherwise die for
+being behind it, and a population that gets eliminated in the first corner cannot learn the rest of
+the track. Leaving the road still respawns the car behind the leader, so it costs time. A race publishes `LapCompleted`, `CarCrashed`
 (reason `off-screen`, `bomb` or `hot-potato`), `CarEliminated`, `CarRespawned`, `PowerUpCollected`,
 `ShieldBlocked`, `CarBombed` and `RaceFinished`.
 

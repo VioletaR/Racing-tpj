@@ -27,6 +27,7 @@ from racing.ai.heat import (
     track_closeness,
 )
 from racing.ai.recording import record_champion, save_generation
+from racing.ai.timing import training_rules
 from racing.ai.track_field import RoadField
 from racing.config.tuning import RaceRules
 from racing.world.track import Track
@@ -70,7 +71,7 @@ class Trainer(TrainingStats):
         if self.field_ is None:
             self.field_ = RoadField(self.track)
         self._fields[self.track.name] = self.field_
-        self.rules = self.rules or RaceRules(laps_to_win=3, lives=3, countdown=0.0)
+        self.rules = self.rules or training_rules()
         self.population = first_population(
             self.config.population, self.rng, self.seed_genome, self.config.layers
         )
@@ -159,7 +160,7 @@ class Trainer(TrainingStats):
             track_name=self.track.name,
             seconds=seconds,
             kills=self.generation_kills,
-            lives_lost=self.generation_losses,
+            crashes=self.generation_losses,
             powerups=self.generation_powerups,
         )
         self.summaries.append(summary)

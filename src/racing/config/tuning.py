@@ -32,6 +32,8 @@ class RaceRules:
     countdown: float = 3.0  # s
     respawn_delay: float = 1.0  # s lost after crashing
     offscreen_grace: float = 2.5  # s off-screen before a life is lost
+    offscreen_life_loss: bool = True  # a training heat turns this off
+    life_loss: bool = True  # when off, a crash respawns the car and costs no life
     finish_freeze: float = 2.5  # s before the results screen
 
 

@@ -14,6 +14,7 @@ from typing import Any
 from racing.ai.driver import NeuralDriver
 from racing.ai.evolution import EvolutionConfig, Genome
 from racing.ai.network import Network
+from racing.ai.timing import FRAME, GUARD_FRAMES, heat_seconds
 from racing.ai.track_field import RoadField
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import CarCrashed, CarEliminated, EventBus, PowerUpCollected
@@ -22,9 +23,7 @@ from racing.gameplay.race import Race
 from racing.gameplay.race_types import RaceEntry
 from racing.world.track import Spawn, Track
 
-FRAME = 1.0 / 60.0
 CLOSE_RANGE = 450.0  # px within which another car counts as "in the pack"
-GUARD_FRAMES = 240  # a heat never runs longer than its time limit plus this
 PALETTES = ("blue", "green", "orange", "white")  # the four sprite rows
 
 
@@ -63,7 +62,7 @@ class GenerationSummary:
     goal: str = "normal"
     layers: tuple[int, ...] = ()
     kills: int = 0
-    lives_lost: int = 0
+    crashes: int = 0  # a crash costs a respawn, and a life in a normal race
     powerups: int = 0
 
 
@@ -98,14 +97,6 @@ def read_events(heat: Heat) -> None:
         heat.of(event.car_id).losses += 1
         if event.by_car_id is not None and event.by_car_id != event.car_id:
             heat.of(event.by_car_id).kills += 1
-
-
-def heat_over(heat: Heat, seconds: float) -> bool:
-    if heat.race.is_over or heat.race.elapsed >= seconds:
-        return True  # someone finished the race: the heat is settled
-    if heat.frames > int(seconds * 60) + GUARD_FRAMES:
-        return True  # safety net: a heat can never spin forever
-    return all(car.finished_at is not None or not car.is_present for car in heat.race.cars)
 
 
 def grid_spawns(track: Track, count: int) -> list[Spawn]:
@@ -150,6 +141,9 @@ def start_heat(
         spawns=grid_spawns(track, len(entries)),
     )
     race.hot_potato = hot_potato
+    # Bombs pick their victim at random, so the power-up director gets a seeded RNG:
+    # a run with a fixed seed then reproduces its heats exactly.
+    race.powerups.rng = random.Random(config.seed)
     if not powerups:
         race.powerups.zones.clear()
     race.update(FRAME)  # leave the countdown
@@ -181,3 +175,12 @@ def choose_track(
     if track.name not in fields:
         fields[track.name] = RoadField(track)
     return track, fields[track.name]
+
+
+def heat_over(heat: Heat, seconds: float) -> bool:
+    limit = heat_seconds(heat.race.track, heat.race.rules, seconds)
+    if heat.race.is_over or heat.race.elapsed >= limit:
+        return True  # someone finished the race: the heat is settled
+    if heat.frames > int(limit * 60) + GUARD_FRAMES:
+        return True  # safety net: a heat can never spin forever
+    return all(car.finished_at is not None or not car.is_present for car in heat.race.cars)

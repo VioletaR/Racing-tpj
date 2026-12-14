@@ -20,7 +20,7 @@ class EvolutionConfig:
     population: int = 24  # networks per generation
     heat_size: int = 8  # how many race at once
     generations: int = 8
-    seconds: float = 25.0  # sim seconds each heat gets (how much track they see)
+    seconds: float = 60.0  # sim seconds each heat gets (how much track they see)
     elite: int = 3
     mutate_rate: float = 0.15
     mutate_scale: float = 0.4
@@ -31,7 +31,7 @@ class EvolutionConfig:
         self.population = max(2, self.population)
         self.heat_size = max(1, min(self.heat_size, self.population))
         self.generations = max(1, self.generations)
-        self.seconds = max(2.0, self.seconds)
+        self.seconds = max(20.0, self.seconds)
         self.elite = max(1, min(self.elite, self.population))
 
 

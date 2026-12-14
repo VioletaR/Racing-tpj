@@ -1,6 +1,6 @@
 # `racing`: the game package
 
-Part of the repository; the overview is in the [root README](../../README.md).
+Part of the repository; the overview is in the [root README](../../README.md). For a one-page map from concept to file, see [SYSTEMS.md](../../SYSTEMS.md).
 
 This directory holds the whole game. Dependencies point one way, so a package may only import the
 ones below it. The order and the exact rules are in [GUIDELINES.md](../../GUIDELINES.md) §2, and

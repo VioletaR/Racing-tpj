@@ -106,6 +106,8 @@ class RaceSimulationMixin:
                 return
 
     def _update_offscreen(self, dt: float) -> None:
+        if not self.rules.offscreen_life_loss:
+            return  # training: the camera follows the leader, so the pack is always behind it
         for car in self.cars:
             if not car.is_driving:
                 car.offscreen_timer = 0.0
@@ -167,8 +169,10 @@ class RaceSimulationMixin:
             car.shield_timer = 0.0
             self.bus.publish(ShieldBlocked(car.car_id))
             return
-        car.lives -= 1
+        if self.rules.life_loss:
+            car.lives -= 1
         if car.lives > 0:
+            # Training never takes the life, so a crash only costs the respawn.
             car.begin_respawn(self.rules.respawn_delay)
             self.bus.publish(CarCrashed(car.car_id, reason, by))
             return

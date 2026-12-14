@@ -66,7 +66,7 @@ class TrainingResultsScene:
             surface.blit(self._row.render(head, True, MUTED), (250, top))
             line = (
                 f"best {summary.best_score:>9,.0f}   mean {summary.mean_score:>8,.0f}"
-                f"   kills {summary.kills:>2}   lives lost {summary.lives_lost:>2}"
+                f"   kills {summary.kills:>2}   crashes {summary.crashes:>2}"
             )
             rendered = self._row.render(line, True, TEXT)
             surface.blit(rendered, (rendered.get_rect(right=1040, top=top)))
@@ -74,7 +74,7 @@ class TrainingResultsScene:
         totals = (
             f"this run: kills {sum(item.kills for item in self._trainer.summaries)}"
             f"   power-ups {sum(item.powerups for item in self._trainer.summaries)}"
-            f"   lives lost {sum(item.lives_lost for item in self._trainer.summaries)}"
+            f"   crashes {sum(item.crashes for item in self._trainer.summaries)}"
         )
         draw_centered(surface, totals, self._small, 168, MUTED)
         if self._trainer.saved_network_path is not None:

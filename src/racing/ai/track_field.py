@@ -15,7 +15,7 @@ from racing.world.track import Track
 CELL = 12.0
 PROBE_ANGLES = (-0.9, -0.45, 0.0, 0.45, 0.9)  # radians around the car's heading
 PROBE_STEP = 18.0
-PROBE_MAX = 216.0  # px, six steps of 36 px: plenty of warning at 600 px/s
+PROBE_MAX = 216.0  # px, twelve steps of 18 px: plenty of warning at 600 px/s
 
 
 class RoadField:

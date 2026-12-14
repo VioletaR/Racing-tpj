@@ -11,9 +11,10 @@ from typing import Any
 
 from racing.ai.driver import NeuralDriver
 from racing.ai.evolution import EvolutionConfig, Genome
-from racing.ai.heat import FRAME, GenerationSummary, grid_spawns
+from racing.ai.heat import GenerationSummary, grid_spawns
 from racing.ai.network import Network
 from racing.ai.store import save_network, save_recording
+from racing.ai.timing import FRAME
 from racing.ai.track_field import RoadField
 from racing.config.tuning import CarTuning, RaceRules
 from racing.core.events import CarCrashed, CarEliminated, EventBus, PowerUpCollected

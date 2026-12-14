@@ -86,7 +86,7 @@ def _adjust_row(scene: TrainingSetupScene, step: int) -> None:
     elif row == "generations":
         scene._generations = max(1, min(50, scene._generations + step * 2))
     elif row == "seconds":
-        scene._seconds = max(10.0, min(60.0, scene._seconds + step * 5.0))
+        scene._seconds = max(20.0, min(180.0, scene._seconds + step * 10.0))
     elif row == "powerups":
         scene._powerups = not scene._powerups
     elif row == "mode":
